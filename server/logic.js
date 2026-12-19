@@ -35,9 +35,11 @@ export function orchestrate(message) {
   if (!message||typeof message!=='string'||message.length>2000) throw new Error('Enter a request under 2000 characters');
   const intent=classify(message); const match=message.match(/(?:₹|£|\$|€)?\s*([\d,]+(?:\.\d+)?)/); const amount=match?Number(match[1].replaceAll(',','')):75000;
   const currency=message.includes('£')?'GBP':message.includes('€')?'EUR':/dubai|uae|aed/i.test(message)?'AED':message.includes('$')?'USD':'INR';
+  const targetINR=message.includes('₹')&&currency!=='INR'?amount:null;
+  const sourceAmount=targetINR?round((targetINR+199)/rates[currency]):amount;
   const steps=['Supervisor']; let details;
   if(intent==='student'){steps.push('Forex Intelligence','Student Finance','Document Intelligence');details=studentPlan({tuition:amount,currency:currency==='INR'?'GBP':currency});}
   else if(intent==='travel'){steps.push('Forex Intelligence','Travel Finance');details=travelPlan({destination:'Selected destination',currency:currency==='INR'?'USD':currency,days:7,budgetDaily:amount});}
-  else {steps.push('Forex Intelligence',intent==='business'?'SMB Invoice':'Remittance','Document Intelligence','Risk Analysis');details={quotes:quotes(amount,currency),risk:risk(amount),documents:['identity','purpose evidence'],requiresConfirmation:true};}
+  else {steps.push('Forex Intelligence',intent==='business'?'SMB Invoice':'Remittance','Document Intelligence','Risk Analysis');details={quotes:quotes(sourceAmount,currency),requestedINR:targetINR,estimatedSourceAmount:sourceAmount,sourceCurrency:currency,risk:risk(targetINR||amount),documents:['identity','purpose evidence'],requiresConfirmation:true};}
   return {intent,agents:steps,details,summary:`Simulated ${intent} analysis prepared. Review fees, documents and assumptions before confirming any mock action.`,simulated:true};
 }
