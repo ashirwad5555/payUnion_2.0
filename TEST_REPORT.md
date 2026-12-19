@@ -3,9 +3,10 @@
 | Check | Result |
 | --- | --- |
 | `npm run check` | Server, graph, provider, fixture DB and browser JavaScript syntax pass |
-| `docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from checks` | 13/13 tests pass; exit code 0 |
+| `docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from checks` | 14/14 tests pass; exit code 0 |
 | Mock HTTP journeys | Registration, login, authorization, dashboard, quote approval, repeat approval rejection, student and travel updates, tuition payment, invoice extraction/payment/reconciliation, document upload/download, assistant history and logout pass |
 | Frontend component/DOM tests | Dashboard and student, business, document and forex navigation/chart rendering pass in jsdom |
+| Frontend-to-API smoke test | Registration, assistant, remittance confirmation, tuition payment, invoice payment/reconciliation, travel, forex chart, notifications, profile and logout pass against the Docker mock API |
 | LangGraph and Gemini adapter unit tests | Four graph routes, model checks, structured JSON, failures and timeout behavior pass with stubs; no real calls in automated tests |
 | `npm audit --audit-level=low` | 0 vulnerabilities reported across 64 packages |
 | Gemini model listing | API key authenticated; configured `gemini-3.5-flash-lite` listed |
