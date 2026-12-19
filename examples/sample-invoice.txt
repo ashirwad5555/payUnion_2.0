@@ -1,0 +1,4 @@
+Invoice No: GB-1001
+Supplier: Global Supplies Ltd
+Total: USD 5000
+Due Date: 2027-01-15

@@ -1,16 +1,19 @@
-# Test report — 20 December 2026
+# Test report — current development run
 
 | Check | Result |
 | --- | --- |
-| `npm test` | 5/5 deterministic logic tests passed; no Gemini calls |
-| `npm run check` | Server and browser JavaScript syntax passed |
-| `npm audit` after MongoDB 7.10.1 upgrade | 0 vulnerabilities reported |
-| Atlas connection | Failed: `bad auth : authentication failed` |
-| `docker compose up --build -d` | Image built successfully; container started then restarted because Atlas rejected authentication |
-| API integration and persistence | Blocked by Atlas authentication |
-| Browser visual and component tests | Not run |
-| Real Gemini integration | Not run; conserved quota while mock and DB gates remain incomplete |
+| `npm run check` | Server, graph, provider, fixture DB and browser JavaScript syntax pass |
+| `docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from checks` | 13/13 tests pass; exit code 0 |
+| Mock HTTP journeys | Registration, login, authorization, dashboard, quote approval, repeat approval rejection, student and travel updates, tuition payment, invoice extraction/payment/reconciliation, document upload/download, assistant history and logout pass |
+| Frontend component/DOM tests | Dashboard and student, business, document and forex navigation/chart rendering pass in jsdom |
+| LangGraph and Gemini adapter unit tests | Four graph routes, model checks, structured JSON, failures and timeout behavior pass with stubs; no real calls in automated tests |
+| `npm audit --audit-level=low` | 0 vulnerabilities reported across 64 packages |
+| Gemini model listing | API key authenticated; configured `gemini-3.5-flash-lite` listed |
+| Gemini real generation | One workflow summary and one structured JSON response succeeded on `gemini-3.5-flash-lite` |
+| Previous `gemini-2.5-flash` configuration | Model listed, but generation returned 404 for this key; local `.env` and example changed to supported model |
+| Normal `docker compose up --build -d` | Image previously built; Atlas authentication failure prevented healthy runtime |
+| Atlas persistence | Blocked by `bad auth : authentication failed`; no real CRUD claim |
+| Browser screenshots/console | Not run: browser-use plugin unavailable in this environment |
+| GitHub stable releases | Pending Atlas-backed verification |
 
-The Atlas URI was not printed in logs. No destructive database operation was run. The tests cover deterministic quotes, risk flags, student and travel arithmetic, and intent routing. They do not establish that the HTTP APIs, persistence, or full user journeys work.
-
-After inspecting logs, `docker compose down` stopped the restarting service. The named volume was preserved. The local site and health endpoint are not available until Atlas authentication succeeds.
+The Docker test database is disposable memory and never accesses Atlas. No normal test consumed Gemini quota. The controlled real Gemini checks used only the supplied key and did not print it. No personal data or destructive database operation was used. The normal application remains stopped until credentials are corrected.

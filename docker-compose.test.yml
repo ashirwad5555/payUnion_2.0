@@ -1,0 +1,26 @@
+services:
+  globalbridge-test:
+    build:
+      context: .
+      target: runtime
+    environment:
+      APP_ENV: test
+      DB_PROVIDER: memory
+      AI_PROVIDER: mock
+      PORT: 8000
+    ports:
+      - "127.0.0.1:8001:8000"
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/api/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+  checks:
+    build:
+      context: .
+      target: test
+    environment:
+      API_TEST_BASE_URL: http://globalbridge-test:8000
+    depends_on:
+      globalbridge-test:
+        condition: service_healthy
