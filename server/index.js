@@ -11,7 +11,8 @@ import {sendEmail} from './email.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 try {for(const line of (await readFile(path.join(root,'.env'),'utf8')).split(/\r?\n/)){const match=line.match(/^([A-Z_]+)=(.*)$/);if(match&&!process.env[match[1]])process.env[match[1]]=match[2];}} catch {}
-const config={port:Number(process.env.PORT||8000),db:process.env.MONGODB_DATABASE||'payunion',uri:process.env.MONGODB_URI,dbProvider:process.env.DB_PROVIDER||'atlas',fastForexKey:process.env.FASTFOREX_API_KEY,sendGridKey:process.env.SENDGRID_API_KEY,fromEmail:process.env.SENDGRID_FROM_EMAIL,geminiKey:process.env.GEMINI_API_KEY,geminiModel:process.env.GEMINI_MODEL||'gemini-2.5-flash'};
+const providerKey=value=>value&&!(value.startsWith('PASTE_')&&value.endsWith('_HERE'))?value:undefined;
+const config={port:Number(process.env.PORT||8000),db:process.env.MONGODB_DATABASE||'payunion',uri:process.env.MONGODB_URI,dbProvider:process.env.DB_PROVIDER||'atlas',fastForexKey:providerKey(process.env.FASTFOREX_API_KEY),sendGridKey:providerKey(process.env.SENDGRID_API_KEY),fromEmail:process.env.SENDGRID_FROM_EMAIL,geminiKey:process.env.GEMINI_API_KEY,geminiModel:process.env.GEMINI_MODEL||'gemini-2.5-flash'};
 if(config.dbProvider==='memory'&&process.env.APP_ENV!=='test')throw Error('Memory database is for tests only');
 if(config.dbProvider==='atlas'&&!config.uri)throw Error('MONGODB_URI is required');
 const secret=process.env.SESSION_SECRET||(config.dbProvider==='memory'?randomBytes(32).toString('hex'):null);
