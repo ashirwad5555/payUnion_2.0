@@ -37,6 +37,9 @@ test('browser modules complete mock journeys against the Docker API',{skip:!base
     document.querySelector('#assistant-form').requestSubmit();
     await waitFor(()=>document.querySelector('.recommendation'));
     assert.match(document.querySelector('.recommendation').textContent,/Forex Intelligence/);
+    await go('agents','.agent-card');
+    await waitFor(()=>document.querySelectorAll('.agent-card').length===8);
+    assert.match(document.querySelector('.agent-trail').textContent,/Supervisor.*Forex Intelligence.*Remittance.*Document Intelligence.*Risk Analysis/);
 
     await go('remittance','#quote-form');
     await waitFor(()=>document.querySelector('#recipient-list')?.textContent.includes('No saved recipients'));

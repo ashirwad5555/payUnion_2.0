@@ -17,6 +17,7 @@ test('frontend renders dashboard and key interactive screens',async()=>{
     const path=String(url);
     let data=[];
     if(path==='/api/dashboard')data={counts:{transactions:0,student_plans:0,travel_budgets:0,invoices:0,notifications:0},recent:[],insights:[{rate:84.2}]};
+    if(path==='/api/agents')data={agents:[{name:'Supervisor',role:'Routes the request',group:'Core',icon:'✦'},{name:'Forex Intelligence',role:'Compares rates',group:'Core',icon:'↔'},{name:'Document Intelligence',role:'Checks documents',group:'Core',icon:'▧'},{name:'Risk Analysis',role:'Reviews risk',group:'Core',icon:'◈'},{name:'Remittance',role:'Plans transfers',group:'Journey',icon:'↗'},{name:'Student Finance',role:'Plans tuition',group:'Journey',icon:'🎓'},{name:'SMB Invoice',role:'Reviews invoices',group:'Journey',icon:'▤'},{name:'Travel Finance',role:'Plans travel',group:'Journey',icon:'◇'}],mode:'simulated'};
     if(path==='/api/students'){
       if(options.method==='POST'){
         const payload=JSON.parse(options.body);
@@ -34,6 +35,10 @@ test('frontend renders dashboard and key interactive screens',async()=>{
   const wait=()=>new Promise(resolve=>setTimeout(resolve,15));
   await wait();
   assert.match(document.querySelector('#view').textContent,/Good (morning|afternoon|evening), Demo/);
+  document.querySelector('[data-page="agents"]').click();
+  await wait();
+  assert.equal(document.querySelectorAll('.agent-card').length,8);
+  assert.match(document.querySelector('#view').textContent,/Recent agent workflows/);
   document.querySelector('[data-page="students"]').click();
   await wait();
   assert.match(document.querySelector('#view').textContent,/Plan education abroad/);

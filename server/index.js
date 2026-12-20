@@ -4,7 +4,7 @@ import path from 'node:path';
 import {randomBytes,scryptSync,timingSafeEqual,createHmac} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
 import {quotes,risk,studentPlan,travelPlan,extractInvoice,invoicePlan,forexHistory} from './logic.js';
-import {runAgentWorkflow} from './graph.js';
+import {runAgentWorkflow,agentCatalog} from './graph.js';
 import {createLlmProvider} from './llm.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
@@ -60,6 +60,7 @@ async function route(req,res){const url=new URL(req.url,'http://localhost');cons
   if(p==='/api/forex'&&method==='GET'){rateLimit(req,'forex',60,60000);const amount=Number(url.searchParams.get('amount')||1000),currency=(url.searchParams.get('currency')||'USD').toUpperCase();return send(res,200,quotes(amount,currency));}
   if(p==='/api/forex/history'&&method==='GET'){const currency=(url.searchParams.get('currency')||'USD').toUpperCase(),days=Number(url.searchParams.get('days')||14);return send(res,200,{currency,points:forexHistory(currency,days),simulated:true});}
   const userId=await auth(req);
+  if(p==='/api/agents'&&method==='GET')return send(res,200,{agents:agentCatalog,provider:cfg.ai,mode:cfg.ai==='mock'?'simulated':'gemini-summary'});
   if(p==='/api/me'&&method==='GET'){const u=await col('users').findOne({_id:new ObjectId(userId)});return send(res,200,{id:userId,...cleanUser(u)});}
   if(p==='/api/me'&&method==='PATCH'){const raw=await body(req),v={};if(raw.name!==undefined){if(typeof raw.name!=='string'||!raw.name.trim()||raw.name.length>100)throw err('Enter a name under 100 characters');v.name=raw.name.trim()}if(raw.preferences!==undefined){if(!raw.preferences||typeof raw.preferences!=='object'||!['INR','USD','GBP','EUR'].includes(raw.preferences.currency))throw err('Choose a supported preferred currency');v.preferences={currency:raw.preferences.currency}}if(!Object.keys(v).length)throw err('No profile changes supplied');await col('users').updateOne({_id:new ObjectId(userId)},{$set:{...v,updatedAt:new Date()}});return send(res,200,{updated:true});}
   if(p==='/api/logout'&&method==='POST'){await col('sessions').deleteOne({tokenHash:tokenHash(req.headers.authorization?.replace(/^Bearer /,'')||'')});return send(res,200,{signedOut:true});}

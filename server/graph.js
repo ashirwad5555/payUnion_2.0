@@ -1,6 +1,17 @@
 import {Annotation,StateGraph,START,END} from '@langchain/langgraph';
 import {parseRequest,quotes,risk,studentPlan,travelPlan} from './logic.js';
 
+export const agentCatalog=[
+  {name:'Supervisor',role:'Routes the request and coordinates the workflow',group:'Core',icon:'✦'},
+  {name:'Forex Intelligence',role:'Compares simulated rates, fees and INR outcomes',group:'Core',icon:'↔'},
+  {name:'Document Intelligence',role:'Checks required documents and invoice fields',group:'Core',icon:'▧'},
+  {name:'Risk Analysis',role:'Applies deterministic review rules and risk flags',group:'Core',icon:'◈'},
+  {name:'Remittance',role:'Prepares and tracks mock transfers after approval',group:'Journey',icon:'↗'},
+  {name:'Student Finance',role:'Plans tuition and living expenses',group:'Journey',icon:'🎓'},
+  {name:'SMB Invoice',role:'Reviews invoices, exposure and reconciliation',group:'Journey',icon:'▤'},
+  {name:'Travel Finance',role:'Builds trip budgets and emergency reserves',group:'Journey',icon:'◇'}
+];
+
 const State=Annotation.Root({
   message:Annotation(),parsed:Annotation(),routes:Annotation(),details:Annotation(),
   agents:Annotation({reducer:(current,next)=>[...current,...next],default:()=>[]}),

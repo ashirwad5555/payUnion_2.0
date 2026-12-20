@@ -4,7 +4,7 @@ GlobalBridge AI is a local, simulated cross-border finance workspace for remitta
 
 ## What is included
 
-- Responsive landing/sign-in screen, dashboard, AI assistant, remittance, student, business, travel, forex, document, transaction, notification and profile screens.
+- Responsive landing/sign-in screen, dashboard, AI assistant, Agent team, remittance, student, business, travel, forex, document, transaction, notification and profile screens.
 - Mock remittance route comparison, document checklist, deterministic risk assessment, explicit confirmation, saved recipients and transaction history.
 - Student tuition and living-cost plans with editing, timeline, document checklist and a separately confirmed mock tuition payment.
 - Invoice text extraction, exposure and route comparison, mock payment approval, reconciliation and history. A sample text invoice is in `examples/`.
@@ -17,6 +17,8 @@ GlobalBridge AI is a local, simulated cross-border finance workspace for remitta
 One Node.js 22 service hosts the static browser app and JSON API. MongoDB Atlas is the **required runtime database**; startup refuses to silently fall back when Atlas is unavailable. The isolated `APP_ENV=test` Docker service uses an in-memory database only for deterministic automated tests. It never replaces Atlas for a normal run. Passwords use salted scrypt hashes. Session tokens expire after one hour and are stored as keyed hashes. Endpoints enforce ownership, validation and request limits.
 
 The LangGraph workflow runs Supervisor → Forex Intelligence → the relevant Remittance, Student Finance, SMB Invoice or Travel Finance specialist → Document Intelligence and Risk Analysis where applicable → final summary. Calculations and risk rules are deterministic. `AI_PROVIDER=mock` uses a deterministic summary; `AI_PROVIDER=gemini` sends the completed structured analysis to Gemini for the final explanation. Gemini cannot approve a transfer or decide compliance. The configured model is checked before generation.
+
+The **Agent team** sidebar page lists the four core roles and four journey specialists, with recent workflow trails. Assistant responses show the exact roles used. These are coordinated graph nodes, not eight independently prompted Gemini models.
 
 Collections include `users`, `sessions`, `recipients`, `forex_quotes`, `risk_assessments`, `transactions`, `payment_status_history`, `student_plans`, `tuition_payments`, `travel_budgets`, `invoices`, `documents`, `conversations`, `agent_runs`, `notifications` and `audit_logs`. User-scoped records have timestamps and ownership checks. Uploaded bytes are stored in the local Docker volume, while document metadata is in Atlas.
 
@@ -36,7 +38,7 @@ The current Atlas URI is rejected by Atlas with `bad auth`. Update only the loca
 
 ## Tests
 
-All regular tests use mock providers and no Gemini quota. The Docker test service uses isolated, disposable memory data and listens at `http://localhost:8001` while running. It does not prove Atlas persistence.
+All regular tests use mock providers and no Gemini quota. The Docker test service uses isolated, disposable memory data and listens at `http://localhost:8001` while running. Start the preview with `docker compose -f docker-compose.test.yml up -d --build globalbridge-test`, open that URL, and create a demo account. It does not prove Atlas persistence.
 
 ```bash
 docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from checks

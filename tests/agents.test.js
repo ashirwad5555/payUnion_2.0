@@ -1,21 +1,22 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {runAgentWorkflow} from '../server/graph.js';
+import {runAgentWorkflow,agentCatalog} from '../server/graph.js';
 import {createLlmProvider} from '../server/llm.js';
 
 test('LangGraph coordinates specialist paths without network calls',async()=>{
   const cases=[
-    ['Send ₹75,000 from Dubai to India','remittance','Risk Analysis'],
-    ['Pay £18,000 in tuition','student','Student Finance'],
-    ['Review USD 5000 business invoice','business','SMB Invoice'],
-    ['Plan a $100 travel day','travel','Travel Finance']
+    ['Send ₹75,000 from Dubai to India','remittance',['Supervisor','Forex Intelligence','Remittance','Document Intelligence','Risk Analysis']],
+    ['Pay £18,000 in tuition','student',['Supervisor','Forex Intelligence','Student Finance','Document Intelligence']],
+    ['Review USD 5000 business invoice','business',['Supervisor','Forex Intelligence','SMB Invoice','Document Intelligence','Risk Analysis']],
+    ['Plan a $100 travel day','travel',['Supervisor','Forex Intelligence','Travel Finance']]
   ];
-  for(const [message,intent,agent] of cases){
+  assert.equal(agentCatalog.length,8);
+  assert.equal(agentCatalog.filter(agent=>agent.group==='Core').length,4);
+  assert.equal(agentCatalog.filter(agent=>agent.group==='Journey').length,4);
+  for(const [message,intent,agents] of cases){
     const result=await runAgentWorkflow(message);
     assert.equal(result.intent,intent);
-    assert.equal(result.agents[0],'Supervisor');
-    assert.ok(result.agents.includes('Forex Intelligence'));
-    assert.ok(result.agents.includes(agent));
+    assert.deepEqual(result.agents,agents);
     assert.equal(result.simulated,true);
   }
 });

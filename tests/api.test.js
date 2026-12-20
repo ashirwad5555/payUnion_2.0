@@ -22,6 +22,10 @@ test('mock HTTP journeys, ownership and approval gates',{skip:!base},async()=>{
   const token=login.data.token;
   assert.equal((await call('/dashboard')).status,401);
   assert.equal((await call('/dashboard','GET',undefined,token)).status,200);
+  const agents=await call('/agents','GET',undefined,token);
+  assert.equal(agents.status,200);
+  assert.equal(agents.data.agents.length,8);
+  assert.ok(agents.data.agents.some(agent=>agent.name==='Risk Analysis'));
   assert.equal((await call('/forex/history?currency=USD&days=14')).data.points.length,14);
 
   const recipient=await call('/recipients','POST',{name:'Mother',country:'India',relationship:'Family'},token);
