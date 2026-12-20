@@ -14,7 +14,7 @@ export function mockMarket(from, to, now = new Date()) {
   return {from, to, rate: points.at(-1).rate, points, source: 'mock', updatedAt: now.toISOString()};
 }
 export async function fastForexMarket(from, to, key, fetcher = fetch, now = new Date()) {
-  const dates = {start: isoDay(now.getTime() - 9*DAY), end: isoDay(now)};
+  const dates = {start: isoDay(now.getTime() - 10*DAY), end: isoDay(now)};
   async function get(path, params) {
     const url = new URL(`https://api.fastforex.io/${path}`);
     for (const [k,v] of Object.entries({...params, api_key: key})) url.searchParams.set(k,v);
