@@ -37,22 +37,10 @@ export function forexHistory(currency,days=14){
   if(!rates[currency]||!Number.isInteger(days)||days<1||days>90)throw new Error('Enter a supported currency and 1–90 days');
   return Array.from({length:days},(_,i)=>({day:i+1,rate:round(rates[currency]*(1+Math.sin((i+2)*.71)*.007+Math.cos(i*.33)*.003)),simulated:true}));
 }
-export function studentPlan({destination='UK',university='',tuition,currency='GBP',months=12,livingMonthly=1200}) {
-  tuition=Number(tuition); months=Number(months); livingMonthly=Number(livingMonthly);
-  if (!Number.isFinite(tuition)||tuition<=0||!Number.isInteger(months)||months<1||months>60||!Number.isFinite(livingMonthly)||livingMonthly<0) throw new Error('Enter valid tuition, months and living expenses');
-  const best=quotes(tuition,currency)[0];
-  return {destination,university,tuition,currency,months,livingMonthly,tuitionINR:round(tuition*best.rate+best.fee),livingTotal:round(livingMonthly*months),totalINR:round((tuition+livingMonthly*months)*best.rate+best.fee),monthlyINR:round(livingMonthly*best.rate),documents:['passport','admission letter','fee invoice','identity'],timeline:['Confirm admission','Compare simulated routes','Verify documents','Schedule tuition payment'],quote:best,simulated:true};
-}
-export function travelPlan({destination,currency='USD',days,budgetDaily,accommodation=0,transport=0}) {
-  days=Number(days); budgetDaily=Number(budgetDaily); accommodation=Number(accommodation); transport=Number(transport);
-  if (!destination||!Number.isInteger(days)||days<1||days>365||!Number.isFinite(budgetDaily)||budgetDaily<=0||!Number.isFinite(accommodation)||!Number.isFinite(transport)||accommodation<0||transport<0) throw new Error('Enter a destination, valid days and expenses');
-  const subtotal=days*budgetDaily+accommodation+transport;
-  const reserve=round(subtotal*.15); const quote=quotes(subtotal+reserve,currency)[0];
-  return {destination,currency,days,budgetDaily,accommodation,transport,emergencyReserve:reserve,total:round(subtotal+reserve),totalINR:round((subtotal+reserve)*quote.rate+quote.fee),quote,simulated:true};
-}
 export function classify(message) {
   const s=message.toLowerCase();
-  return /invoice|supplier|business|smb/.test(s)?'business':/tuition|university|student|study/.test(s)?'student':/travel|trip|holiday/.test(s)?'travel':'remittance';
+  if(/\b(?:tuition|university|student|study|travel|trip|holiday)\b/.test(s))throw new Error('PayUnion currently supports transfers and business invoices');
+  return /invoice|supplier|business|smb/.test(s)?'business':'remittance';
 }
 export function parseRequest(message){
   if(!message||typeof message!=='string'||message.length>2000)throw new Error('Enter a request under 2000 characters');
@@ -68,8 +56,6 @@ export function parseRequest(message){
 export function orchestrate(message) {
   const {intent,amount,currency,targetINR,sourceAmount}=parseRequest(message);
   const steps=['Supervisor']; let details;
-  if(intent==='student'){steps.push('Forex Intelligence','Student Finance','Document Intelligence');details=studentPlan({tuition:amount,currency:currency==='INR'?'GBP':currency});}
-  else if(intent==='travel'){steps.push('Forex Intelligence','Travel Finance');details=travelPlan({destination:'Selected destination',currency:currency==='INR'?'USD':currency,days:7,budgetDaily:amount});}
-  else {steps.push('Forex Intelligence',intent==='business'?'SMB Invoice':'Remittance','Document Intelligence','Risk Analysis');details={quotes:quotes(sourceAmount,currency),requestedINR:targetINR,estimatedSourceAmount:sourceAmount,sourceCurrency:currency,risk:risk(targetINR||amount),documents:['identity','purpose evidence'],requiresConfirmation:true};}
+  steps.push('Forex Intelligence',intent==='business'?'SMB Invoice':'Remittance','Document Intelligence','Risk Analysis');details={quotes:quotes(sourceAmount,currency),requestedINR:targetINR,estimatedSourceAmount:sourceAmount,sourceCurrency:currency,risk:risk(targetINR||amount),documents:['identity','purpose evidence'],requiresConfirmation:true};
   return {intent,agents:steps,details,summary:`Simulated ${intent} analysis prepared. Review fees, documents and assumptions before confirming any mock action.`,simulated:true};
 }

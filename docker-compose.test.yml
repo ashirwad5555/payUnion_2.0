@@ -1,5 +1,5 @@
 services:
-  globalbridge-test:
+  payunion-test:
     build:
       context: .
       target: runtime
@@ -20,7 +20,7 @@ services:
       context: .
       target: test
     environment:
-      API_TEST_BASE_URL: http://globalbridge-test:8000
+      API_TEST_BASE_URL: http://payunion-test:8000
     depends_on:
-      globalbridge-test:
+      payunion-test:
         condition: service_healthy

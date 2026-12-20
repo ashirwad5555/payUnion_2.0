@@ -6,13 +6,11 @@ import {createLlmProvider} from '../server/llm.js';
 test('LangGraph coordinates specialist paths without network calls',async()=>{
   const cases=[
     ['Send ₹75,000 from Dubai to India','remittance',['Supervisor','Forex Intelligence','Remittance','Document Intelligence','Risk Analysis']],
-    ['Pay £18,000 in tuition','student',['Supervisor','Forex Intelligence','Student Finance','Document Intelligence']],
-    ['Review USD 5000 business invoice','business',['Supervisor','Forex Intelligence','SMB Invoice','Document Intelligence','Risk Analysis']],
-    ['Plan a $100 travel day','travel',['Supervisor','Forex Intelligence','Travel Finance']]
+    ['Review USD 5000 business invoice','business',['Supervisor','Forex Intelligence','SMB Invoice','Document Intelligence','Risk Analysis']]
   ];
-  assert.equal(agentCatalog.length,8);
+  assert.equal(agentCatalog.length,6);
   assert.equal(agentCatalog.filter(agent=>agent.group==='Core').length,4);
-  assert.equal(agentCatalog.filter(agent=>agent.group==='Journey').length,4);
+  assert.equal(agentCatalog.filter(agent=>agent.group==='Journey').length,2);
   for(const [message,intent,agents] of cases){
     const result=await runAgentWorkflow(message);
     assert.equal(result.intent,intent);

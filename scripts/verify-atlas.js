@@ -9,7 +9,7 @@ const database=values.MONGODB_TEST_DATABASE||'globalbridge_ai_test';
 try{
   await client.connect();
   const collection=client.db(database).collection('verification_runs');
-  const marker=`globalbridge-${Date.now()}`;
+  const marker=`payunion-${Date.now()}`;
   const inserted=await collection.insertOne({marker,createdAt:new Date(),purpose:'isolated connectivity verification'});
   try{
     const record=await collection.findOne({_id:inserted.insertedId});

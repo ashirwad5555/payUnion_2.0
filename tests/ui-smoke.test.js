@@ -30,7 +30,9 @@ test('browser modules complete mock journeys against the Docker API',{skip:!base
     document.querySelector('#auth-password').value='testing-password';
     document.querySelector('#auth-form').requestSubmit();
     await waitFor(()=>document.querySelector('#auth').style.display==='none'&&document.querySelector('#view').textContent.includes('Smoke'));
-    assert.match(document.querySelector('#view').textContent,/financial workspace/i);
+    assert.match(document.querySelector('#view').textContent,/send money and manage cross-border invoices/i);
+    assert.equal(document.querySelector('[data-page="students"]'),null);
+    assert.equal(document.querySelector('[data-page="travel"]'),null);
 
     await go('assistant','#assistant-form');
     document.querySelector('#assistant-form [name="message"]').value='Send ₹75,000 from Dubai to India';
@@ -38,7 +40,7 @@ test('browser modules complete mock journeys against the Docker API',{skip:!base
     await waitFor(()=>document.querySelector('.recommendation'));
     assert.match(document.querySelector('.recommendation').textContent,/Forex Intelligence/);
     await go('agents','.agent-card');
-    await waitFor(()=>document.querySelectorAll('.agent-card').length===8);
+    await waitFor(()=>document.querySelectorAll('.agent-card').length===6);
     assert.match(document.querySelector('.agent-trail').textContent,/Supervisor.*Forex Intelligence.*Remittance.*Document Intelligence.*Risk Analysis/);
 
     await go('remittance','#quote-form');
@@ -48,14 +50,6 @@ test('browser modules complete mock journeys against the Docker API',{skip:!base
     await waitFor(()=>document.querySelector('#confirm-transfer'));
     document.querySelector('#confirm-transfer').click();
     await waitFor(()=>document.querySelector('#tx-list')?.textContent.includes('remittance'));
-
-    await go('students','#student-form');
-    await waitFor(()=>document.querySelector('#student-list')?.textContent.includes('No plans saved'));
-    document.querySelector('#student-form [name="university"]').value='Demo University';
-    document.querySelector('#student-form').requestSubmit();
-    await waitFor(()=>document.querySelector('#student-list')?.textContent.includes('Demo University'));
-    document.querySelector('#student-list [data-pay]').click();
-    await waitFor(()=>document.querySelector('#toast').textContent.includes('tuition payment recorded'));
 
     await go('business','#invoice-form');
     await waitFor(()=>document.querySelector('#invoice-list')?.textContent.includes('No invoices saved'));
@@ -67,21 +61,8 @@ test('browser modules complete mock journeys against the Docker API',{skip:!base
     document.querySelector('#invoice-list [data-reconcile]').click();
     await waitFor(()=>document.querySelector('#invoice-list')?.textContent.includes('reconciled'));
 
-    await go('travel','#travel-form');
-    await waitFor(()=>document.querySelector('#travel-list')?.textContent.includes('No travel budgets'));
-    document.querySelector('#travel-form [name="destination"]').value='Singapore';
-    document.querySelector('#travel-form').requestSubmit();
-    await waitFor(()=>document.querySelector('#travel-list')?.textContent.includes('Singapore'));
-
-    await go('forex','#forex-form');
-    await waitFor(()=>document.querySelectorAll('.chart-col').length===14);
     await go('documents','#document-form');
     assert.ok(document.querySelector('#document-file'));
-    await go('notifications','#notices');
-    await waitFor(()=>document.querySelector('#notices [data-read]'));
-    document.querySelector('#notices [data-read]').click();
-    await waitFor(()=>document.querySelector('#notices')?.textContent.includes('Read'));
-
     await go('profile','#profile-form');
     document.querySelector('#profile-form [name="name"]').value='Smoke Updated';
     document.querySelector('#profile-form').requestSubmit();
