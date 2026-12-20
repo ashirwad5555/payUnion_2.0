@@ -34,7 +34,7 @@ function form(){
       <label>Sending from<select name="sourceCountry">${countryOptions('US')}</select></label>
       <label>Sending to<select name="destinationCountry">${countryOptions('IN')}</select></label>
       <div class="currency-pair wide"><span>Send currency <strong id="from-label">USD</strong></span><span>Receive currency <strong id="to-label">INR</strong></span></div>
-      <input type="hidden" name="from" value="USD"><input type="hidden" name="to" value="INR"><input type="hidden" name="amountBasis" value="${bill?'destination':'source'}"><input type="hidden" name="detectedCurrency" value="">
+      <input type="hidden" name="from" value="USD"><input type="hidden" name="to" value="INR"><input type="hidden" name="amountBasis" value="${bill?'destination':'source'}">
       <label id="amount-label">${bill?'Amount recipient needs (INR)':'Amount to send (USD)'}<input name="amount" type="number" min="0.01" max="10000000" step="0.01" required placeholder="1000"></label>
       <label class="wide">✍️ What is this payment for?<input name="purpose" maxlength="160" ${bill?'value="Bill payment"':''} required placeholder="e.g. Family support, laptop purchase, invoice"><small class="subtle">📸 Upload an image to let Gemini suggest this, or write a short description yourself.</small></label>
       ${bill?'<label class="wide">Bill due date<input name="dueDate" type="date"></label>':''}
@@ -71,20 +71,26 @@ async function inspect(event){
     const form=document.querySelector('#payment-form'),filled=[];
     for(const field of ['recipient','amount','purpose'])if(result[field]&&form.elements.namedItem(field)){form.elements.namedItem(field).value=result[field];form.elements.namedItem(field).classList.add('auto-filled');filled.push(field)}
     for(const field of ['sourceCountry','destinationCountry'])if(result[field]&&countries.some(country=>country.code===result[field])){form.elements.namedItem(field).value=result[field];form.elements.namedItem(field).classList.add('auto-filled');filled.push(field)}
-    if(result.currency){
-      form.elements.namedItem('detectedCurrency').value=result.currency;
-      const role=result.amountRole||'recipient';
-      form.elements.namedItem('amountBasis').value=role==='sender'?'source':'destination';
-      const countryField=role==='sender'?'sourceCountry':'destinationCountry';
-      if(!result[countryField]){
-        const country=countryForCurrency(result.currency);
-        if(country){form.elements.namedItem(countryField).value=country;form.elements.namedItem(countryField).classList.add('auto-filled');filled.push(countryField)}
-      }
-    }
     syncCurrencies();
+    if(result.currency){
+      const from=form.elements.namedItem('from').value,to=form.elements.namedItem('to').value;
+      let basis=result.currency===from?'source':result.currency===to?'destination':null;
+      if(!basis){
+        const suggested=result.amountRole==='sender'?'source':'destination';
+        const countryField=suggested==='source'?'sourceCountry':'destinationCountry';
+        if(!result[countryField]){
+          const country=countryForCurrency(result.currency);
+          if(country){form.elements.namedItem(countryField).value=country;form.elements.namedItem(countryField).classList.add('auto-filled');filled.push(countryField)}
+        }
+        syncCurrencies();
+        basis=result.currency===form.elements.namedItem('from').value?'source':result.currency===form.elements.namedItem('to').value?'destination':suggested;
+      }
+      form.elements.namedItem('amountBasis').value=basis;
+      syncCurrencies();
+    }
     if(result.dueDate&&form.elements.namedItem('dueDate')){form.elements.namedItem('dueDate').value=result.dueDate;form.elements.namedItem('dueDate').classList.add('auto-filled');filled.push('due date')}
     const expected=form.elements.namedItem(form.elements.namedItem('amountBasis').value==='destination'?'to':'from').value;
-    const currencyNote=result.currency&&result.currency!==expected?` The image shows ${esc(result.currency)}; choose the matching ${form.elements.namedItem('amountBasis').value==='destination'?'destination':'source'} country.`:'';
+    const currencyNote=result.currency&&result.currency!==expected?` The image shows ${esc(result.currency)}, while this form uses ${esc(expected)} for the amount. Review the country and amount before continuing.`:'';
     box.innerHTML=`<div class="notice ${currencyNote?'warn':''}"><strong>✨ Gemini filled ${filled.length} ${filled.length===1?'field':'fields'}</strong><p>${esc(result.note||'Check every field before continuing.')}${currencyNote}</p></div>`;
   }catch(error){box.innerHTML=`<div class="notice warn"><strong>Image could not be read</strong><p>${esc(error.message)}. Enter the details manually.</p></div>`}
   finally{button.disabled=false}
@@ -94,8 +100,6 @@ async function submitAnalysis(event){
   event.preventDefault();
   const form=event.target,button=form.querySelector('[type=submit]');
   if(!form.elements.namedItem('purpose').value.trim()){notify('Add a purpose photo or type the purpose manually');form.elements.namedItem('purpose').focus();return}
-  const detected=form.elements.namedItem('detectedCurrency').value,basis=form.elements.namedItem('amountBasis').value;
-  if(detected&&detected!==form.elements.namedItem(basis==='destination'?'to':'from').value){notify(`Select a country whose currency is ${detected}`);return}
   button.disabled=true;
   draft={...Object.fromEntries(new FormData(form)),kind};
   const target=document.querySelector('#results');
