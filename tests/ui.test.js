@@ -12,6 +12,7 @@ test('frontend renders dashboard and key interactive screens',async()=>{
   globalThis.localStorage=dom.window.localStorage;
   globalThis.FormData=dom.window.FormData;
   globalThis.confirm=()=>true;
+  dom.window.__PAYUNION_STEP_DELAY_MS__=0;
   globalThis.fetch=async (url,options={})=>{
     const path=String(url);
     let data=[];
@@ -36,6 +37,9 @@ test('frontend renders dashboard and key interactive screens',async()=>{
   document.querySelector('[data-page="business"]').click();
   await wait();
   assert.ok(document.querySelector('#invoice-form'));
+  document.querySelector('[data-page="remittance"]').click();
+  await wait();
+  assert.ok(document.querySelector('#timing-form'));
   document.querySelector('[data-page="documents"]').click();
   await wait();
   assert.ok(document.querySelector('#document-file'));

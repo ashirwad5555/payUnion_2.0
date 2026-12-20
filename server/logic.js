@@ -37,6 +37,22 @@ export function forexHistory(currency,days=14){
   if(!rates[currency]||!Number.isInteger(days)||days<1||days>90)throw new Error('Enter a supported currency and 1–90 days');
   return Array.from({length:days},(_,i)=>({day:i+1,rate:round(rates[currency]*(1+Math.sin((i+2)*.71)*.007+Math.cos(i*.33)*.003)),simulated:true}));
 }
+export function timingAdvice({amount,currency,deadlineDays=7,observations}={}){
+  amount=Number(amount);deadlineDays=Number(deadlineDays);
+  if(!rates[currency]||currency==='INR'||!Number.isFinite(amount)||amount<=0||!Number.isInteger(deadlineDays)||deadlineDays<0||deadlineDays>365)throw new Error('Enter a valid amount, sending currency and deadline');
+  const history=observations??[...forexHistory(currency,13).map(point=>point.rate),rates[currency]];
+  if(!Array.isArray(history)||history.length<5||history.length>90||history.some(rate=>!Number.isFinite(rate)||rate<=0))throw new Error('At least five valid rate observations are required');
+  const current=history.at(-1),prior=history.slice(0,-1),sorted=[...prior].sort((a,b)=>a-b);
+  const average=round(prior.reduce((sum,rate)=>sum+rate,0)/prior.length);
+  const percentile=round(100*prior.filter(rate=>rate<=current).length/prior.length);
+  const changePercent=round((current/prior[0]-1)*100);
+  const watchRate=sorted[Math.ceil(sorted.length*.75)-1];
+  let action='no_clear_edge',title='No clear timing edge',reason='The current sample rate is near the middle of the recent range. Compare fees and choose based on your deadline.';
+  if(deadlineDays<=2){action='send_when_ready';title='Send when you are ready';reason='Your deadline is close. Waiting for a better rate could leave too little time to complete the transfer.'}
+  else if(percentile>=75){action='favorable_now';title='Consider sending now';reason='The current sample rate is in the upper quarter of the recent range, which is favorable for sending this currency to INR.'}
+  else if(percentile<=25){action='wait_and_watch';title='Consider waiting';reason='The current sample rate is in the lower quarter of the recent range. If your deadline allows, watch for a better quote.'}
+  return {action,title,reason,currency,amount,deadlineDays,currentRate:current,averageRate:average,lowRate:sorted[0],highRate:sorted.at(-1),percentile,changePercent,watchRate,estimatedDifferenceINR:round(amount*(current-average)),observations:history.map((rate,index)=>({day:index+1,rate})),source:'Illustrative local sample rates',simulated:true,generatedAt:new Date().toISOString(),limitations:'Past rates do not predict future rates. Check a live provider quote before any real transfer.'};
+}
 export function classify(message) {
   const s=message.toLowerCase();
   if(/\b(?:tuition|university|student|study|travel|trip|holiday)\b/.test(s))throw new Error('PayUnion currently supports transfers and business invoices');
@@ -48,14 +64,17 @@ export function parseRequest(message){
   const match=message.match(/(?:₹|£|\$|€)?\s*([\d,]+(?:\.\d+)?)/);
   const amount=match?Number(match[1].replaceAll(',','')):null;
   if(!Number.isFinite(amount)||amount<=0)throw new Error('Include a positive amount in your request');
-  const currency=message.includes('£')?'GBP':message.includes('€')?'EUR':/dubai|uae|aed/i.test(message)?'AED':message.includes('$')?'USD':'INR';
+  const currency=message.includes('£')?'GBP':message.includes('€')?'EUR':/\b(?:dubai|uae|aed)\b/i.test(message)?'AED':message.includes('$')?'USD':message.match(/\b(USD|GBP|EUR|CAD|AUD|SGD|INR)\b/i)?.[1]?.toUpperCase();
+  if(!currency)throw new Error('Include the sending currency, such as USD, AED, GBP or EUR');
   const targetINR=message.includes('₹')&&currency!=='INR'?amount:null;
   const sourceAmount=targetINR?round((targetINR+199)/rates[currency]):amount;
-  return {intent,amount,currency,targetINR,sourceAmount};
+  return {intent,amount,currency,targetINR,sourceAmount,deadlineDays:/\b(today|tomorrow|urgent|asap)\b/i.test(message)?1:7};
 }
 export function orchestrate(message) {
-  const {intent,amount,currency,targetINR,sourceAmount}=parseRequest(message);
+  const {intent,amount,currency,targetINR,sourceAmount,deadlineDays}=parseRequest(message);
   const steps=['Supervisor']; let details;
-  steps.push('Forex Intelligence',intent==='business'?'SMB Invoice':'Remittance','Document Intelligence','Risk Analysis');details={quotes:quotes(sourceAmount,currency),requestedINR:targetINR,estimatedSourceAmount:sourceAmount,sourceCurrency:currency,risk:risk(targetINR||amount),documents:['identity','purpose evidence'],requiresConfirmation:true};
+  steps.push('Forex Intelligence',intent==='business'?'SMB Invoice':'Remittance');
+  steps.push('Document Intelligence','Risk Analysis');
+  details={quotes:quotes(sourceAmount,currency),requestedINR:targetINR,estimatedSourceAmount:sourceAmount,sourceCurrency:currency,risk:risk(targetINR||amount),documents:['identity','purpose evidence'],requiresConfirmation:true,timing:intent==='remittance'&&currency!=='INR'?timingAdvice({amount:sourceAmount,currency,deadlineDays}):null};
   return {intent,agents:steps,details,summary:`Simulated ${intent} analysis prepared. Review fees, documents and assumptions before confirming any mock action.`,simulated:true};
 }

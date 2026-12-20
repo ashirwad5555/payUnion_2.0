@@ -16,6 +16,10 @@ test('LangGraph coordinates specialist paths without network calls',async()=>{
     assert.equal(result.intent,intent);
     assert.deepEqual(result.agents,agents);
     assert.equal(result.simulated,true);
+    if(intent==='remittance'){
+      assert.equal(result.details.timing.simulated,true);
+      assert.match(result.details.timing.source,/Illustrative/);
+    }else assert.equal(result.details.timing,undefined);
   }
 });
 

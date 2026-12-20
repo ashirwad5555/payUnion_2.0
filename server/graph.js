@@ -1,5 +1,5 @@
 import {Annotation,StateGraph,START,END} from '@langchain/langgraph';
-import {parseRequest,quotes,risk} from './logic.js';
+import {parseRequest,quotes,risk,timingAdvice} from './logic.js';
 
 export const agentCatalog=[
   {name:'Supervisor',role:'Routes the request and coordinates the workflow',group:'Core',icon:'✦'},
@@ -11,7 +11,7 @@ export const agentCatalog=[
 ];
 
 const State=Annotation.Root({
-  message:Annotation(),parsed:Annotation(),routes:Annotation(),details:Annotation(),
+  message:Annotation(),parsed:Annotation(),routes:Annotation(),timing:Annotation(),details:Annotation(),
   agents:Annotation({reducer:(current,next)=>[...current,...next],default:()=>[]}),
   summary:Annotation()
 });
@@ -20,9 +20,9 @@ const graph=new StateGraph(State)
   .addNode('supervisor',state=>({parsed:parseRequest(state.message),agents:['Supervisor']}))
   .addNode('forex',state=>{
     const {currency,sourceAmount}=state.parsed;
-    return {routes:quotes(sourceAmount,currency),agents:['Forex Intelligence']};
+    return {routes:quotes(sourceAmount,currency),timing:state.parsed.intent==='remittance'&&currency!=='INR'?timingAdvice({amount:sourceAmount,currency,deadlineDays:state.parsed.deadlineDays}):null,agents:['Forex Intelligence']};
   })
-  .addNode('remittance',state=>({details:{quotes:state.routes,requestedINR:state.parsed.targetINR,estimatedSourceAmount:state.parsed.sourceAmount,sourceCurrency:state.parsed.currency,requiresConfirmation:true},agents:['Remittance']}))
+  .addNode('remittance',state=>({details:{quotes:state.routes,timing:state.timing,requestedINR:state.parsed.targetINR,estimatedSourceAmount:state.parsed.sourceAmount,sourceCurrency:state.parsed.currency,requiresConfirmation:true},agents:['Remittance']}))
   .addNode('business',state=>({details:{quotes:state.routes,exposureINR:state.routes[0].receivedINR,requiresConfirmation:true},agents:['SMB Invoice']}))
   .addNode('documents',state=>({details:{...state.details,documents:['identity','purpose evidence']},agents:['Document Intelligence']}))
   .addNode('risk',state=>({details:{...state.details,risk:risk(state.parsed.targetINR||state.routes[0].receivedINR)},agents:['Risk Analysis']}))

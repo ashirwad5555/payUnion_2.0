@@ -13,6 +13,11 @@ test('mock HTTP journeys, ownership and approval gates',{skip:!base},async()=>{
   assert.equal(landing.status,200);
   assert.match(await landing.text(),/PayUnion/);
   assert.match(landing.headers.get('content-security-policy'),/default-src 'self'/);
+  const manifest=await fetch(`${base}/manifest.webmanifest`);
+  assert.match(manifest.headers.get('content-type'),/application\/manifest\+json/);
+  assert.equal((await manifest.json()).display,'standalone');
+  assert.match((await fetch(`${base}/icon-192.png`)).headers.get('content-type'),/image\/png/);
+  assert.match((await fetch(`${base}/sw.js`)).headers.get('content-type'),/javascript/);
   assert.equal((await call('/health')).data.database,'isolated-test-memory');
   assert.equal((await call('/register','POST',{name:'Demo User',email,password:'testing-password'})).status,201);
   assert.equal((await call('/register','POST',{name:'Duplicate',email,password:'testing-password'})).status,409);
@@ -26,6 +31,12 @@ test('mock HTTP journeys, ownership and approval gates',{skip:!base},async()=>{
   assert.equal(agents.status,200);
   assert.equal(agents.data.agents.length,6);
   assert.ok(agents.data.agents.some(agent=>agent.name==='Risk Analysis'));
+  assert.equal((await call('/timing?amount=1000&currency=USD&deadlineDays=7')).status,401);
+  const timing=await call('/timing?amount=1000&currency=USD&deadlineDays=7','GET',undefined,token);
+  assert.equal(timing.status,200);
+  assert.equal(timing.data.simulated,true);
+  assert.equal(timing.data.observations.length,14);
+  assert.equal((await call('/timing?amount=1000&currency=USD&deadlineDays=-1','GET',undefined,token)).status,400);
   assert.equal((await call('/forex/history?currency=USD&days=14')).data.points.length,14);
 
   const recipient=await call('/recipients','POST',{name:'Mother',country:'India',relationship:'Family'},token);
@@ -35,6 +46,7 @@ test('mock HTTP journeys, ownership and approval gates',{skip:!base},async()=>{
   const quote=await call('/remittances/quote','POST',{amount:3000,currency:'AED',recipient:'Mother'},token);
   assert.equal(quote.status,201);
   assert.equal(quote.data.routes[0].simulated,true);
+  assert.equal(quote.data.timing.simulated,true);
   const action={quoteId:quote.data.quoteId,provider:quote.data.routes[0].provider,recipient:'Mother'};
   assert.equal((await call('/remittances/confirm','POST',{...action,confirm:false},token)).status,400);
   assert.equal((await call('/remittances/confirm','POST',{...action,confirm:true},token)).status,201);
@@ -76,6 +88,7 @@ test('mock HTTP journeys, ownership and approval gates',{skip:!base},async()=>{
   assert.equal((await call('/conversations','GET',undefined,token)).data.length,1);
   assert.equal((await call('/assistant','POST',{message:'Plan a $100 trip'},token)).status,400);
   assert.equal((await call('/assistant','POST',{message:'Pay £18,000 in tuition'},token)).status,400);
+  assert.equal((await call('/assistant','POST',{message:'Send 300 to Yash'},token)).status,400);
   const otherEmail=`other-${Date.now()}@example.test`;
   await call('/register','POST',{name:'Other User',email:otherEmail,password:'testing-password'});
   const otherToken=(await call('/login','POST',{email:otherEmail,password:'testing-password'})).data.token;

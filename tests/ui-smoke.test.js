@@ -14,13 +14,14 @@ test('browser modules complete mock journeys against the Docker API',{skip:!base
   globalThis.localStorage=dom.window.localStorage;
   globalThis.FormData=dom.window.FormData;
   globalThis.confirm=()=>true;
+  dom.window.__PAYUNION_STEP_DELAY_MS__=200;
   globalThis.prompt=()=>`RECON-${Date.now()}`;
   const nativeFetch=globalThis.fetch;
   globalThis.fetch=(url,options)=>nativeFetch(new URL(url,base),options);
   const waitFor=async check=>{
     const deadline=Date.now()+5000;
     while(Date.now()<deadline){if(check())return;await new Promise(resolve=>setTimeout(resolve,20))}
-    assert.fail('Timed out waiting for UI state');
+    assert.fail(`Timed out waiting for UI state: ${document.querySelector('#chat')?.textContent||document.querySelector('#view')?.textContent} | toast: ${document.querySelector('#toast')?.textContent}`);
   };
   const go=async(name,selector)=>{document.querySelector(`[data-page="${name}"]`).click();await waitFor(()=>document.querySelector(selector))};
   try{
@@ -37,13 +38,19 @@ test('browser modules complete mock journeys against the Docker API',{skip:!base
     await go('assistant','#assistant-form');
     document.querySelector('#assistant-form [name="message"]').value='Send ₹75,000 from Dubai to India';
     document.querySelector('#assistant-form').requestSubmit();
+    await waitFor(()=>document.querySelector('.workflow-step.active'));
+    assert.equal(document.querySelector('.recommendation'),null);
     await waitFor(()=>document.querySelector('.recommendation'));
     assert.match(document.querySelector('.recommendation').textContent,/Forex Intelligence/);
+    assert.match(document.querySelector('.recommendation').textContent,/Simulated timing guide/);
     await go('agents','.agent-card');
     await waitFor(()=>document.querySelectorAll('.agent-card').length===6);
     assert.match(document.querySelector('.agent-trail').textContent,/Supervisor.*Forex Intelligence.*Remittance.*Document Intelligence.*Risk Analysis/);
 
     await go('remittance','#quote-form');
+    document.querySelector('#timing-form').requestSubmit();
+    await waitFor(()=>document.querySelector('#timing-advice .timing-result'));
+    assert.match(document.querySelector('#timing-advice').textContent,/Simulated timing guide/);
     await waitFor(()=>document.querySelector('#recipient-list')?.textContent.includes('No saved recipients'));
     document.querySelector('#quote-form [name="recipient"]').value='Mother';
     document.querySelector('#quote-form').requestSubmit();

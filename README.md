@@ -5,11 +5,14 @@ PayUnion is a local demo for cross-border transfers and business invoices. Rates
 ## What you can do
 
 - Compare transfer routes and fees, save a recipient, and record a mock transfer after confirmation.
+- Open **Send money → When should I send?** for a timing guide that compares illustrative recent rates, the current sample rate, and your deadline. It may suggest sending, waiting and watching, or that there is no clear edge. It cannot identify the best future time or use live market data.
 - Save a cross-border invoice, extract fields from a text invoice, record a mock invoice payment, and reconcile it.
 - Ask PayUnion for a transfer or invoice analysis. The Agent team page shows the coordinated roles and recent execution trails.
 - Upload and download documents, review activity, and edit account settings.
 
-The LangGraph supervisor routes each request through Forex Intelligence, a Remittance or SMB Invoice specialist, Document Intelligence, and Risk Analysis. These six roles use deterministic calculations. `AI_PROVIDER=gemini` can write the final explanation; it does not approve actions or calculate quotes. Trip planning and university fee flows are no longer supported.
+The LangGraph supervisor routes each request through Forex Intelligence, a Remittance or SMB Invoice specialist, Document Intelligence, and Risk Analysis. Forex Intelligence includes the timing check for transfers. These six roles use deterministic calculations. The assistant displays each completed role in order, about two seconds per step, before showing the result. `AI_PROVIDER=gemini` can write the final explanation; it does not approve actions or calculate quotes. Trip planning and university fee flows are no longer supported.
+
+The browser app has an installable PWA manifest, 192/512 px icons, a service worker for the static shell, and mobile layouts. The service worker never caches API responses. Account and financial data still require the API connection.
 
 ## Run the mock preview
 
@@ -19,6 +22,8 @@ docker compose -f docker-compose.test.yml up -d --build payunion-test
 ```
 
 Create a demo account in the browser. The preview has disposable in-memory data and uses no Gemini quota or Atlas connection. Stop it with `docker compose -f docker-compose.test.yml down`.
+
+**Market data limit:** The project instructions permit only Atlas and Gemini remote connections and require mock FX providers. Timing advice therefore uses local illustrative observations, never today's market rates. A real current-market feature needs a permitted, reliable rate-history source and fresh quote verification before real use.
 
 ## Run with Atlas
 
