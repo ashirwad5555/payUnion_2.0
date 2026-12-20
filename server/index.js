@@ -7,6 +7,7 @@ import {MongoClient,ObjectId} from 'mongodb';
 import {mockMarket,fastForexMarket,isoDay} from './forex.js';
 import {extractBillText,inspectImage,draftForexEmail,sendEmail,analyzePayment} from './agent.js';
 import {currencyForCountry} from '../public/countries.js';
+import {isSendTimeDue} from './schedule.js';
 
 const root=path.resolve(path.dirname(fileURLToPath(import.meta.url)),'..');
 try {for(const line of (await readFile(path.join(root,'.env'),'utf8')).split(/\r?\n/)){const match=line.match(/^([A-Z_]+)=(.*)$/);if(match&&!process.env[match[1]])process.env[match[1]]=match[2];}} catch {}
@@ -46,8 +47,7 @@ async function alertPlans(){
   const pending=await col('plans').find({status:'scheduled'}).limit(100).toArray();
   for(const plan of pending){
     try{
-      const now=new Date(),today=isoDay(now);
-      const dateDue=plan.option.date<today||(plan.option.date===today&&now.getUTCHours()>=9);
+      const dateDue=isSendTimeDue(plan);
       let fresh=null;
       try{fresh=await market(plan.from,plan.to)}catch(error){if(!dateDue)throw error;console.error('Rate unavailable for date reminder:',error.message)}
       const rateReached=Boolean(plan.targetRate&&fresh&&fresh.rate>=plan.targetRate);

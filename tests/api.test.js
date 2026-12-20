@@ -8,7 +8,7 @@ test('complete mock journey and scheduled plan ownership',{skip:!base},async()=>
   assert.equal((await call('/register','POST',{name:'Test User',email,password})).status,201);
   const login=await call('/login','POST',{email,password}),token=login.data.token;assert(token);
   const input={kind:'person',recipient:'Alex',sourceCountry:'US',destinationCountry:'IN',amount:1000,from:'USD',to:'INR',purpose:'Family support',deadlineDays:7};
-  const analysis=await call('/analyze','POST',input,token);assert.equal(analysis.data.options.length,5);assert.equal(new Set(analysis.data.options.map(o=>o.date)).size,5);assert.equal(analysis.data.agent,'Forex Intelligence');assert.equal(analysis.data.taxAssessment.amount,null);const option=analysis.data.options[0];
+  const analysis=await call('/analyze','POST',input,token);assert.equal(analysis.data.options.length,5);assert.match(analysis.data.options[0].sendTime,/^\d{2}:00 UTC$/);assert.equal(new Set(analysis.data.options.map(o=>o.date)).size,5);assert.equal(analysis.data.agent,'Forex Intelligence');assert.equal(analysis.data.taxAssessment.amount,null);const option=analysis.data.options[0];
   assert.equal((await call('/analyze','POST',{...input,from:'EUR'},token)).status,400);assert.equal((await call('/analyze','POST',{...input,purpose:''},token)).status,400);
   const saved=await call('/plans','POST',{...input,route:option.route,date:option.date},token);assert.equal(saved.status,201);assert.equal(saved.data.emailStatus,'mock');
   const list=await call('/plans','GET',null,token);assert.equal(list.data.length,1);assert.equal(list.data[0].purpose,'Family support');
