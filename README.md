@@ -24,7 +24,7 @@ Open [http://127.0.0.1:8001](http://127.0.0.1:8001).
 
 - `FASTFOREX_API_KEY`: activates FastForex live spot and daily time-series API calls. Without it, rates are labeled sample data.
 - `GEMINI_API_KEY`: activates image analysis for bill OCR and purpose suggestions. Text bills are parsed locally. Review extracted fields before saving.
-- `SENDGRID_API_KEY` and `SENDGRID_FROM_EMAIL`: activate confirmation and due-date/rate-alert emails. The sender address must be verified in SendGrid. Without both variables, reminder state is labeled mock and no email is sent.
+- `SENDGRID_API_KEY` and `SENDGRID_FROM_EMAIL`: activate styled confirmation and due-date/rate-alert emails drafted by Forex Intelligence from the saved option and current reference rate. Each email also includes a plain-text version. The sender address must be verified in SendGrid. Without both variables, reminder state is labeled mock and no email is sent.
 
 These keys are read only by the server. The 7-day rate projection and route costs are illustrative estimates. Tax uses only the percentage entered by the user and is not a legal tax assessment. The scheduler checks saved plans every minute while the server is running; production use needs a durable worker and delivery monitoring.
 
