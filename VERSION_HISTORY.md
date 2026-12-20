@@ -1,7 +1,13 @@
 # Version history and rollback
 
-The GitHub `main` branch contains the implementation history. Stable `v1.0.0` and `v2.0.0` tags have not been created because Atlas-backed startup and persistence remain unverified with the current URI. Do not treat the development candidate as a stable release.
+## v1.0.0 — PayUnion core baseline
 
-After verification, create milestone commits and annotated tags without force-pushing or overwriting older tags. Release notes should record the exact tested commit, Docker result, Atlas CRUD result, mock journeys, Gemini status and known limitations.
+Tag target: `0c9bb02`. This version has the simplified transfer and invoice journeys, six coordinated agent roles, Docker packaging, and an Atlas-backed API. Its mock suite passed 12/12 checks. The exact commit was rebuilt and passed an isolated Atlas user journey after the credentials were corrected. It does not include the timing guide or installable PWA.
 
-To inspect a future tag, use `git worktree add ../payunion-v1 v1.0.0` or the corresponding V2 tag, then build with `docker compose up --build`. Before returning to a previous version, review collection/index compatibility. This project performs no destructive database migration automatically; retain a database backup when a future schema change requires one.
+## v2.0.0 — PayUnion mobile PWA and timing guide
+
+This milestone adds simulated transfer timing guidance, the five-step assistant progression, responsive mobile screens, PWA install assets and offline static shell. Its mock Docker suite passed 14/14 checks. The normal Atlas-backed service passed a full temporary user journey and remains available locally. The timing guide still uses illustrative rates; it is not a live market feed or a prediction of the best future rate.
+
+## Rollback
+
+Inspect a release without changing the current checkout using `git worktree add ../payunion-v1 v1.0.0` or `git worktree add ../payunion-v2 v2.0.0`. Build with Docker Compose from that worktree. Review database and index compatibility before switching versions. Tags and GitHub releases are immutable; do not force-push or move them.

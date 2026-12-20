@@ -34,7 +34,7 @@ docker compose up --build -d
 # Open http://127.0.0.1:8000
 ```
 
-The currently supplied Atlas credentials return `bad auth`. Update the local `.env` when corrected credentials are available. Normal startup requires Atlas and will not fall back to in-memory data. Uploaded files are stored in a local Docker volume; metadata is stored in Atlas.
+The updated local Atlas credentials have passed a connect/write/read check and an application user journey. Normal startup requires Atlas and will not fall back to in-memory data. Uploaded files are stored in a local Docker volume; metadata is stored in Atlas.
 
 ## Verify
 
@@ -42,6 +42,12 @@ The currently supplied Atlas credentials return `bad auth`. Update the local `.e
 npm run check
 npm test
 docker compose -f docker-compose.test.yml up --build --abort-on-container-exit --exit-code-from checks
+docker run --rm --env-file .env payunion-checks npm run test:atlas
+ATLAS_SMOKE_TARGET=normal node scripts/smoke-atlas-runtime.js
 ```
 
 The Docker suite covers the API, agent routing, frontend modules, authorization and mock actions. See [TEST_REPORT.md](TEST_REPORT.md) and [PROJECT_STATUS.md](PROJECT_STATUS.md) for current results and limits.
+
+## Versions
+
+`v1.0.0` is the tested core rollback point. `v2.0.0` adds the timing guide, mobile PWA and sequential agent display. See [VERSION_HISTORY.md](VERSION_HISTORY.md). Neither version moves real funds or provides live FX quotes.
