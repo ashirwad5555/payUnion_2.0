@@ -39,3 +39,5 @@ test('SendGrid receives both MIME parts in the required order',async()=>{
   assert.deepEqual(payload.content.map(part=>part.type),['text/plain','text/html']);
   assert.equal(payload.from.name,'PayUnion');
 });
+
+test('updated draft email identifies the change',()=>{const draft=draftForexEmail({plan,type:'updated',market});assert.match(draft.subject,/reminder is updated/);assert.match(draft.text,/payment plan is updated/);});

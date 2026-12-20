@@ -6,15 +6,15 @@ const label=plan=>plan.kind==='bill'?'bill payment':'money transfer';
 
 // Forex Intelligence drafts only from observed rates and the saved option. No future rate is presented as certain.
 export function draftForexEmail({plan,type,trigger,market}){
-  if(!['scheduled','reminder'].includes(type))throw Error('Unknown reminder type');
+  if(!['scheduled','updated','reminder'].includes(type))throw Error('Unknown reminder type');
   const observed=market?.rate>0?market:null;
   const analysis=observed?analyzeMarket(observed,plan.amount,7,undefined,plan.amountBasis||'source'):null;
   const reviewTime=plan.option.reviewTime||'09:00 UTC';
   const date=new Date(`${plan.option.date}T12:00:00Z`).toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'});
   let subject,eyebrow,headline,body;
-  if(type==='scheduled'){
-    subject=`PayUnion: your ${label(plan)} reminder is set`;
-    eyebrow='REMINDER SCHEDULED';headline='Your payment plan is saved.';
+  if(type==='scheduled'||type==='updated'){
+    subject=`PayUnion: your ${label(plan)} reminder is ${type==='updated'?'updated':'set'}`;
+    eyebrow=type==='updated'?'REMINDER UPDATED':'REMINDER SCHEDULED';headline=type==='updated'?'Your payment plan is updated.':'Your payment plan is saved.';
     body=`We will remind you to review your ${label(plan)} for ${plan.recipient} on ${date} at ${reviewTime}${plan.targetRate?`, or if your target rate of ${plan.targetRate} ${plan.to} per ${plan.from} is reached sooner`:''}.`;
   }else if(trigger==='rate'){
     subject=`PayUnion rate alert: ${plan.from}/${plan.to} reached your target`;

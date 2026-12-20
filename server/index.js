@@ -31,7 +31,14 @@ const tokenHash=token=>createHmac('sha256',secret).update(token).digest('hex');
 async function auth(req){const token=req.headers.authorization?.replace(/^Bearer /,'');if(!token||!/^[a-f0-9]{64}$/.test(token))throw fail('Sign in to continue',401);const session=await col('sessions').findOne({tokenHash:tokenHash(token),expiresAt:{$gt:new Date()}});if(!session)throw fail('Session expired',401);return session.userId;}
 const validCurrency=value=>/^[A-Z]{3}$/.test(String(value||''));
 const id=value=>{if(!ObjectId.isValid(value))throw fail('Invalid ID');return new ObjectId(value)};
-const publicPlan=plan=>({id:plan._id.toString(),kind:plan.kind,recipient:plan.recipient,amount:plan.amount,amountBasis:plan.amountBasis||'source',from:plan.from,to:plan.to,option:plan.option,targetRate:plan.targetRate,status:plan.status,emailStatus:plan.emailStatus,createdAt:plan.createdAt,notifiedAt:plan.notifiedAt});
+const publicPlan=plan=>({
+  id:plan._id.toString(),kind:plan.kind,recipient:plan.recipient,
+  sourceCountry:plan.sourceCountry,destinationCountry:plan.destinationCountry,
+  purpose:plan.purpose,dueDate:plan.dueDate||'',amount:plan.amount,
+  amountBasis:plan.amountBasis||'source',from:plan.from,to:plan.to,
+  option:plan.option,targetRate:plan.targetRate,status:plan.status,
+  emailStatus:plan.emailStatus,createdAt:plan.createdAt,updatedAt:plan.updatedAt,notifiedAt:plan.notifiedAt
+});
 let marketCache=new Map();
 async function market(from,to){const key=`${from}:${to}`,cached=marketCache.get(key);if(cached&&Date.now()-cached.at<60000)return cached.value;const value=config.fastForexKey?await fastForexMarket(from,to,config.fastForexKey):mockMarket(from,to);marketCache.set(key,{value,at:Date.now()});return value;}
 async function analyze(input){return analyzePayment(input,market);}
@@ -68,8 +75,49 @@ async function route(req,res){const url=new URL(req.url,'http://localhost'),p=ur
   if(p==='/api/analyze'&&method==='POST'){const v=await body(req);return send(res,200,await analyze(v));}
   if(p==='/api/inspect'&&method==='POST'){const v=await body(req);if(!['bill','purpose'].includes(v.kind))throw fail('Choose bill or purpose');if(v.mime==='text/plain'&&v.kind==='bill'&&typeof v.content==='string')return send(res,200,{...extractBillText(v.content),source:'text'});if(!['image/jpeg','image/png','image/webp'].includes(v.mime)||typeof v.base64!=='string'||v.base64.length>7_000_000||!/^([A-Za-z0-9+/]{4})*([A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$/.test(v.base64))throw fail('Upload a JPEG, PNG or WebP image under 5 MB');const bytes=Buffer.from(v.base64,'base64');if(!bytes.length||bytes.length>5*1024*1024)throw fail('Invalid image');const magic=v.mime==='image/jpeg'?bytes.subarray(0,3).toString('hex')==='ffd8ff':v.mime==='image/png'?bytes.subarray(0,8).toString('hex')==='89504e470d0a1a0a':bytes.subarray(0,4).toString()==='RIFF'&&bytes.subarray(8,12).toString()==='WEBP';if(!magic)throw fail('Invalid image data');return send(res,200,await inspectImage({mime:v.mime,base64:v.base64,kind:v.kind,key:config.geminiKey,model:config.geminiModel}));}
   if(p==='/api/plans'&&method==='GET'){const plans=await col('plans').find({userId}).sort({createdAt:-1}).limit(100).toArray();return send(res,200,plans.map(publicPlan));}
-  if(p==='/api/plans'&&method==='POST'){const v=await body(req);if(!['person','bill'].includes(v.kind)||typeof v.recipient!=='string'||!v.recipient.trim()||v.recipient.length>120)throw fail('Enter a recipient');const analysis=await analyze(v);const option=analysis.options.find(o=>o.route===v.route&&o.date===v.date);if(!option)throw fail('Select a current ranked option');const user=await col('users').findOne({_id:id(userId)});const targetRate=v.targetRate===''||v.targetRate==null?null:Number(v.targetRate);if(targetRate!==null&&(!(targetRate>0)||targetRate>1000000))throw fail('Enter a valid target rate');if(!currencyForCountry(v.sourceCountry)||!currencyForCountry(v.destinationCountry))throw fail('Choose supported countries');const plan={userId,kind:v.kind,recipient:v.recipient.trim(),sourceCountry:String(v.sourceCountry).trim().slice(0,80),destinationCountry:String(v.destinationCountry).trim().slice(0,80),purpose:String(v.purpose||'').slice(0,160),dueDate:String(v.dueDate||'').slice(0,10),amount:Number(v.amount),amountBasis:analysis.amountBasis,from:String(v.from).toUpperCase(),to:String(v.to).toUpperCase(),option,targetRate,email:user.email,status:'scheduled',emailStatus:'pending',createdAt:new Date(),updatedAt:new Date()};const result=await col('plans').insertOne(plan);try{const draft=draftForexEmail({plan,type:'scheduled',market:analysis.market});const mail=await sendEmail({to:user.email,subject:draft.subject,message:draft.text,html:draft.html,key:config.sendGridKey,from:config.fromEmail});plan.emailStatus=mail.status;await col('plans').updateOne({_id:result.insertedId},{$set:{emailStatus:mail.status}})}catch(error){plan.emailStatus='failed';await col('plans').updateOne({_id:result.insertedId},{$set:{emailStatus:'failed'}})}return send(res,201,publicPlan(plan));}
-  if(p.startsWith('/api/plans/')&&method==='PATCH'){const planId=id(p.split('/')[3]),v=await body(req);if(v.action!=='cancel')throw fail('Unsupported action');const changed=await col('plans').findOneAndUpdate({_id:planId,userId,status:'scheduled'},{$set:{status:'cancelled',updatedAt:new Date()}});if(!changed)throw fail('Plan not found or already handled',409);return send(res,200,{cancelled:true});}
+  async function preparePlan(v){
+    if(!['person','bill'].includes(v.kind)||typeof v.recipient!=='string'||!v.recipient.trim()||v.recipient.length>120)throw fail('Enter a recipient');
+    const analysis=await analyze(v);
+    const option=analysis.options.find(choice=>choice.route===v.route&&choice.date===v.date);
+    if(!option)throw fail('Select a current ranked date');
+    const targetRate=v.targetRate===''||v.targetRate==null?null:Number(v.targetRate);
+    if(targetRate!==null&&(!(targetRate>0)||targetRate>1000000))throw fail('Enter a valid target rate');
+    return {analysis,fields:{kind:v.kind,recipient:v.recipient.trim(),sourceCountry:v.sourceCountry,destinationCountry:v.destinationCountry,purpose:String(v.purpose).trim().slice(0,160),dueDate:String(v.dueDate||'').slice(0,10),amount:Number(v.amount),amountBasis:analysis.amountBasis,from:String(v.from).toUpperCase(),to:String(v.to).toUpperCase(),option,targetRate}};
+  }
+  async function confirmSchedule(plan,marketData,emailType){
+    try{
+      const draft=draftForexEmail({plan,type:emailType,market:marketData});
+      const mail=await sendEmail({to:plan.email,subject:draft.subject,message:draft.text,html:draft.html,key:config.sendGridKey,from:config.fromEmail});
+      plan.emailStatus=mail.status;
+    }catch(error){plan.emailStatus='failed';console.error('Schedule email failed:',error.message)}
+    await col('plans').updateOne({_id:plan._id,userId},{$set:{emailStatus:plan.emailStatus}});
+  }
+  if(p==='/api/plans'&&method==='POST'){
+    const {analysis,fields}=await preparePlan(await body(req));
+    const owner=await col('users').findOne({_id:id(userId)});
+    const plan={...fields,userId,email:owner.email,status:'scheduled',emailStatus:'pending',createdAt:new Date(),updatedAt:new Date()};
+    const result=await col('plans').insertOne(plan);plan._id=result.insertedId;
+    await confirmSchedule(plan,analysis.market,'scheduled');
+    return send(res,201,publicPlan(plan));
+  }
+  if(p.startsWith('/api/plans/')&&method==='PATCH'){
+    const planId=id(p.split('/')[3]),v=await body(req);
+    const existing=await col('plans').findOne({_id:planId,userId});
+    if(!existing||!['scheduled','notified'].includes(existing.status))throw fail('Draft not found or already completed',409);
+    if(v.action==='cancel'){
+      const changed=await col('plans').findOneAndUpdate({_id:planId,userId,status:existing.status},{$set:{status:'cancelled',updatedAt:new Date()}});
+      if(!changed)throw fail('Draft changed; refresh and try again',409);
+      return send(res,200,{cancelled:true});
+    }
+    if(v.action!=='update')throw fail('Unsupported action');
+    const {analysis,fields}=await preparePlan(v);
+    const update={...fields,status:'scheduled',emailStatus:'pending',notifiedAt:null,updatedAt:new Date()};
+    const changed=await col('plans').findOneAndUpdate({_id:planId,userId,status:existing.status},{$set:update});
+    if(!changed)throw fail('Draft changed; refresh and try again',409);
+    const plan={...existing,...update};
+    await confirmSchedule(plan,analysis.market,'updated');
+    return send(res,200,publicPlan(plan));
+  }
   if(p==='/api/transactions'&&method==='GET'){const rows=await col('transactions').find({userId}).sort({createdAt:-1}).limit(100).toArray();return send(res,200,rows.map(t=>({id:t._id.toString(),kind:t.kind,recipient:t.recipient,option:t.option,to:t.to,status:t.status,createdAt:t.createdAt})));}
   if(p==='/api/transactions'&&method==='POST'){const v=await body(req);if(v.confirm!==true)throw fail('Confirm the simulated payment');const plan=await col('plans').findOne({_id:id(v.planId),userId});if(!plan||!['scheduled','notified'].includes(plan.status))throw fail('Saved option not found or unavailable',409);const changed=await col('plans').findOneAndUpdate({_id:plan._id,userId,status:plan.status},{$set:{status:'simulated_complete',updatedAt:new Date()}});if(!changed)throw fail('Option already used',409);const t={userId,kind:plan.kind,recipient:plan.recipient,option:plan.option,to:plan.to,status:'simulated_complete',createdAt:new Date()};const result=await col('transactions').insertOne(t);return send(res,201,{id:result.insertedId.toString(),...t,simulated:true,steps:['Payment initiated','Route selected','FX conversion simulated','Recipient credit simulated','Complete']});}
   throw fail('Route not found',404);
