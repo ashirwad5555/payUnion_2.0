@@ -1,6 +1,6 @@
 # PayUnion
 
-A mobile-friendly PWA for planning cross-border transfers and bill payments. Country selection fills the currency automatically, and users can upload an image for Gemini analysis or enter the purpose manually. The app supports two journeys: **Send money to a person** and **Pay a bill**. One Forex Intelligence agent uses image reading, live rates, fee comparison, tax review, trend analysis and email reminders. The app compares five ranked sending dates with the best estimated route for each date, displays a 10-day rate history and an illustrative 7-day forecast, saves reminders, and shows a simulated payment flow. No real money moves.
+A mobile-friendly PWA for planning cross-border transfers and bill payments. Country selection fills the currency automatically. Gemini or text OCR fills any recipient, amount, currency, country, due date and purpose visible in an attachment; the user reviews uncertain or missing details. Bill amounts are treated as recipient amounts, so timing options compare the estimated source amount needed. The app supports two journeys: **Send money to a person** and **Pay a bill**. One Forex Intelligence agent uses image reading, live rates, fee comparison, tax review, trend analysis and email reminders. The app compares five ranked sending dates with the best estimated route for each date, displays a 10-day rate history and an illustrative 7-day forecast, saves reminders, and shows a simulated payment flow. No real money moves.
 
 ## Run
 

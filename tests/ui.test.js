@@ -2,7 +2,7 @@ import test from 'node:test';import assert from 'node:assert/strict';import {rea
 const base=process.env.API_TEST_BASE_URL;
 test('browser UI walks through person flow and sequential agent display',{skip:!base},async()=>{
   const html=await readFile(new URL('../public/index.html',import.meta.url),'utf8'),dom=new JSDOM(html,{url:base,pretendToBeVisual:true});
-  globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.location=dom.window.location;globalThis.FormData=dom.window.FormData;globalThis.matchMedia=()=>({matches:false});
+  globalThis.window=dom.window;globalThis.document=dom.window.document;globalThis.localStorage=dom.window.localStorage;globalThis.location=dom.window.location;globalThis.FormData=dom.window.FormData;globalThis.FileReader=dom.window.FileReader;globalThis.matchMedia=()=>({matches:false});
   dom.window.__PAYUNION_STEP_DELAY_MS__=0;dom.window.scrollTo=()=>{};dom.window.HTMLElement.prototype.scrollIntoView=()=>{};
   const nativeFetch=globalThis.fetch;globalThis.fetch=(url,opts)=>nativeFetch(new URL(url,base),opts);
   await import('../public/app.js');
@@ -10,5 +10,21 @@ test('browser UI walks through person flow and sequential agent display',{skip:!
   const form=document.querySelector('#auth-form');form.elements.namedItem('name').value='UI Test';form.elements.namedItem('email').value=`ui-${Date.now()}@example.com`;form.elements.namedItem('password').value='password-123';form.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));await wait(()=>!!document.querySelector('#send-person'));
   document.querySelector('#send-person').click();const payment=document.querySelector('#payment-form');for(const [key,value] of Object.entries({recipient:'Alex',sourceCountry:'GB',destinationCountry:'IN',amount:'1000'}))payment.elements.namedItem(key).value=value;payment.elements.namedItem('sourceCountry').dispatchEvent(new dom.window.Event('change',{bubbles:true}));assert.equal(payment.elements.namedItem('from').value,'GBP');assert.equal(payment.elements.namedItem('to').value,'INR');assert.equal(payment.querySelector('[name=taxPercent]'),null);payment.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));assert.equal(document.querySelector('#results').textContent,'');payment.elements.namedItem('purpose').value='Family support';payment.dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));await wait(()=>!!document.querySelector('[data-select="1"]'));assert.match(document.querySelector('#app').textContent,/Five best dates/);assert.equal(document.querySelectorAll('.option').length,5);assert(document.querySelector('.chart circle'));assert.doesNotMatch(document.querySelector('#app').textContent,/Risk Analysis/);
   document.querySelector('[data-select="1"]').click();document.querySelector('#save-form').dispatchEvent(new dom.window.Event('submit',{bubbles:true,cancelable:true}));await wait(()=>!!document.querySelector('[data-execute]'));assert.match(document.querySelector('#saved-list').textContent,/Alex/);
+  document.querySelector('[data-page=home]').click();document.querySelector('#pay-bill').click();
+  const billForm=document.querySelector('#payment-form');
+  const apiFetch=globalThis.fetch;
+  globalThis.fetch=(url,opts)=>url==='/api/inspect'?Promise.resolve({ok:true,json:async()=>({data:{recipient:'Acme Supplies',amount:4200,currency:'INR',amountRole:'recipient',sourceCountry:'GB',destinationCountry:'IN',dueDate:'2026-12-29',purpose:'Equipment invoice',source:'gemini',note:'Review extracted details'}})}):apiFetch(url,opts);
+  const imageBytes=await readFile(new URL('../public/icon-192.png',import.meta.url));
+  const attachment=document.querySelector('#attachment');
+  Object.defineProperty(attachment,'files',{configurable:true,value:[new dom.window.File([imageBytes],'bill.png',{type:'image/png'})]});
+  attachment.dispatchEvent(new dom.window.Event('change',{bubbles:true}));
+  await wait(()=>document.querySelector('#extraction')?.textContent.includes('Gemini filled'));
+  assert.equal(billForm.elements.namedItem('recipient').value,'Acme Supplies');
+  assert.equal(billForm.elements.namedItem('amount').value,'4200');
+  assert.equal(billForm.elements.namedItem('amountBasis').value,'destination');
+  assert.equal(billForm.elements.namedItem('from').value,'GBP');
+  assert.equal(billForm.elements.namedItem('to').value,'INR');
+  assert.equal(billForm.elements.namedItem('dueDate').value,'2026-12-29');
+  assert.equal(billForm.elements.namedItem('purpose').value,'Equipment invoice');
   globalThis.fetch=nativeFetch;dom.window.close();
 });

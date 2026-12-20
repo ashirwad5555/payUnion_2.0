@@ -12,4 +12,4 @@ export const countries=[
   {code:'JP',name:'Japan',currency:'JPY'}
 ];
 export const currencyForCountry=code=>countries.find(country=>country.code===code)?.currency||null;
-export const countryForCurrency=currency=>countries.find(country=>country.currency===currency)?.code||null;
+export const countryForCurrency=currency=>{const matches=countries.filter(country=>country.currency===currency);return matches.length===1?matches[0].code:null};

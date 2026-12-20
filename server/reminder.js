@@ -8,7 +8,7 @@ const label=plan=>plan.kind==='bill'?'bill payment':'money transfer';
 export function draftForexEmail({plan,type,trigger,market}){
   if(!['scheduled','reminder'].includes(type))throw Error('Unknown reminder type');
   const observed=market?.rate>0?market:null;
-  const analysis=observed?analyzeMarket(observed,plan.amount,7):null;
+  const analysis=observed?analyzeMarket(observed,plan.amount,7,undefined,plan.amountBasis||'source'):null;
   const reviewTime=plan.option.reviewTime||'09:00 UTC';
   const date=new Date(`${plan.option.date}T12:00:00Z`).toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric',timeZone:'UTC'});
   let subject,eyebrow,headline,body;
@@ -28,8 +28,9 @@ export function draftForexEmail({plan,type,trigger,market}){
   const marketLine=observed?`Current ${plan.from}/${plan.to} reference rate: ${observed.rate} (${observed.source==='fastforex'?'FastForex live data':'sample data'}).`:'A current reference rate was unavailable at the time of this message.';
   const trendLine=analysis?analysis.advice:'Review current market conditions in PayUnion before acting.';
   const savedPayout=formatMoney(plan.option.payout,plan.to);
-  const sourceAmount=formatMoney(plan.amount,plan.from);
+  const sourceAmount=formatMoney(plan.option.sourceAmount??plan.amount,plan.from);
   const details=[['Payment',label(plan)],['Recipient',plan.recipient],['Amount to send',sourceAmount],['Saved route',plan.option.route],['Review date',date],['Rate check time',reviewTime],['Saved estimated payout',savedPayout],['Saved route fee',formatMoney(plan.option.fee,plan.from)]];
+  if(plan.amountBasis==='destination')details.push(['Recipient amount due',formatMoney(plan.amount,plan.to)]);
   if(plan.targetRate)details.push(['Target market rate',`${plan.targetRate} ${plan.to} per ${plan.from}`]);
   const text=[headline,'',body,'',marketLine,trendLine,'',...details.map(([key,value])=>`${key}: ${value}`),'','Your saved payout is an estimate based on the rate when you saved the plan. The amount available now can differ. Verify the current quote, fees and taxes in PayUnion before sending. No payment has been made.','', 'PayUnion · Smart cross-border payment planning'].join('\n');
   const rows=details.map(([key,value])=>`<tr><td style="padding:10px 0;color:#71839a;font-size:13px;border-bottom:1px solid #e8eef4">${escapeHtml(key)}</td><td align="right" style="padding:10px 0;color:#183451;font-size:13px;font-weight:700;border-bottom:1px solid #e8eef4">${escapeHtml(value)}</td></tr>`).join('');
