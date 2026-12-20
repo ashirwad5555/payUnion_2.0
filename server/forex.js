@@ -17,8 +17,8 @@ export async function fastForexMarket(from, to, key, fetcher = fetch, now = new 
   const dates = {start: isoDay(now.getTime() - 10*DAY), end: isoDay(now)};
   async function get(path, params) {
     const url = new URL(`https://api.fastforex.io/${path}`);
-    for (const [k,v] of Object.entries({...params, api_key: key})) url.searchParams.set(k,v);
-    const response = await fetcher(url, {signal: AbortSignal.timeout(8000)});
+    for (const [k,v] of Object.entries(params)) url.searchParams.set(k,v);
+    const response = await fetcher(url, {headers:{'x-api-key':key},signal: AbortSignal.timeout(8000)});
     if (!response.ok) throw new Error(`FastForex request failed (${response.status})`);
     return response.json();
   }
@@ -32,29 +32,27 @@ export async function fastForexMarket(from, to, key, fetcher = fetch, now = new 
   if (!(rate > 0) || points.length < 2) throw new Error('FastForex returned incomplete market data');
   return {from, to, rate, points, source:'fastforex', updatedAt:live.updated || now.toISOString()};
 }
-export function analyzeMarket(market, amount, deadline, taxPercent = 0) {
-  if (!(Number(taxPercent) >= 0 && Number(taxPercent) <= 30)) throw new Error('Enter an estimated tax percentage from 0 to 30');
+export function analyzeMarket(market, amount, deadline, taxAssessment = {amount:null,status:'requires_review'}) {
   if (!(amount > 0 && amount <= 10000000)) throw new Error('Enter an amount from 0.01 to 10,000,000');
   const series = market.points.map(p => p.rate);
-  const n = series.length, slope = n > 1 ? (series.at(-1)-series[0])/(n-1) : 0;
+  const n = series.length;
+  const first=series[0],last=series.at(-1);
+  const changePercent=round((last/first-1)*100,2);
+  const low=round(Math.min(...series),6),high=round(Math.max(...series),6);
+  const slope = n > 1 ? (last-first)/(n-1) : 0;
   const drift = Math.max(-0.002, Math.min(0.002, slope/market.rate));
   const today = isoDay(new Date());
   const days = Math.max(0, Math.min(7, Number.isFinite(Number(deadline)) ? Number(deadline) : 7));
   const forecast = Array.from({length:Math.floor(days)+1}, (_, i) => ({date:isoDay(Date.parse(`${today}T00:00:00Z`)+i*DAY), rate:round(market.rate*(1+drift*i),6), illustrative:i>0}));
-  const options = routes.map(route => {
-    const candidates = forecast.map(point => {
-      const fee = round(route.fixedFee + amount*route.variableFee);
-      const tax = round(amount * Number(taxPercent) / 100);
-      const effectiveRate = point.rate*(1-route.spread);
-      return {route:route.name, date:point.date, rate:round(effectiveRate,6), fee, tax, payout:round(Math.max(0,amount-fee-tax)*effectiveRate), sourceAmount:amount};
-    });
-    return candidates.sort((a,b)=>b.payout-a.payout)[0];
-  }).sort((a,b)=>b.payout-a.payout).map((option,index)=>({...option,rank:index+1}));
-  const best = options[0];
-  const todayBest = options.map(o => {
-    const route = routes.find(r=>r.name===o.route);
-    return round(Math.max(0,amount-(route.fixedFee+amount*route.variableFee)-amount*Number(taxPercent)/100)*market.rate*(1-route.spread));
-  }).sort((a,b)=>b-a)[0];
-  const wait = best.date !== today && best.payout > todayBest + 0.01;
-  return {market, forecast, options, advice:wait ? `Consider waiting until ${best.date}. The recent trend suggests a higher estimated payout, but future rates are uncertain.` : 'Today is a reasonable time based on the recent trend. Future rates are uncertain.', recommendation:wait?'wait':'send_today', disclaimer:'Forecasts and route fees are illustrative estimates, not guaranteed quotes. Tax is based only on the percentage you entered; legal tax treatment has not been verified. No money moves in this demo.'};
+  const allOptions=forecast.map(point=>routes.map(route=>{
+    const fee=round(route.fixedFee+amount*route.variableFee);
+    const effectiveRate=point.rate*(1-route.spread);
+    return {route:route.name,date:point.date,reviewTime:'09:00 UTC',rate:round(effectiveRate,6),fee,tax:null,payout:round(Math.max(0,amount-fee)*effectiveRate),sourceAmount:amount,to:market.to};
+  }).sort((a,b)=>b.payout-a.payout)[0]);
+  const options=allOptions.sort((a,b)=>b.payout-a.payout||a.date.localeCompare(b.date)).slice(0,5).map((option,index)=>({...option,rank:index+1}));
+  const todayOption=allOptions.find(option=>option.date===today);
+  const best=options[0];
+  const wait=best.date!==today&&best.payout>(todayOption?.payout||0)+0.01;
+  const trend={changePercent,low,high,direction:changePercent>0.1?'rising':changePercent<-.1?'falling':'mostly flat',bestDate:best.date,estimatedDifference:round(best.payout-(todayOption?.payout||best.payout)),method:'Capped straight-line projection from ten daily observations; future rates can move differently.'};
+  return {market,forecast,options,trend,taxAssessment,advice:wait?`The estimate favours ${best.date}, with about ${trend.estimatedDifference} more ${market.to} than sending today. Wait only if your deadline allows; future rates can move differently.`:'Today has the strongest estimated payout in your selected window. Recheck the live rate before sending.',recommendation:wait?'wait':'send_today',disclaimer:'The five options rank dates by estimated recipient payout using illustrative route fees. The 09:00 UTC time is a reminder check, not a predicted best hour. Rates and payouts are not guaranteed; applicable tax has not been assessed. No money moves in this demo.'};
 }

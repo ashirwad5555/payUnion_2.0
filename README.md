@@ -1,6 +1,6 @@
 # PayUnion
 
-A mobile-friendly PWA for planning cross-border transfers and bill payments. The app supports two journeys: **Send money to a person** and **Pay a bill**. It compares five ranked route/date options, displays a 10-day rate history and an illustrative 7-day forecast, saves reminders, and shows a simulated payment flow. No real money moves.
+A mobile-friendly PWA for planning cross-border transfers and bill payments. Country selection fills the currency automatically, and users can upload an image for Gemini analysis or enter the purpose manually. The app supports two journeys: **Send money to a person** and **Pay a bill**. One Forex Intelligence agent uses image reading, live rates, fee comparison, tax review, trend analysis and email reminders. The app compares five ranked sending dates with the best estimated route for each date, displays a 10-day rate history and an illustrative 7-day forecast, saves reminders, and shows a simulated payment flow. No real money moves.
 
 ## Run
 
@@ -26,7 +26,7 @@ Open [http://127.0.0.1:8001](http://127.0.0.1:8001).
 - `GEMINI_API_KEY`: activates image analysis for bill OCR and purpose suggestions. Text bills are parsed locally. Review extracted fields before saving.
 - `SENDGRID_API_KEY` and `SENDGRID_FROM_EMAIL`: activate styled confirmation and due-date/rate-alert emails drafted by Forex Intelligence from the saved option and current reference rate. Each email also includes a plain-text version. The sender address must be verified in SendGrid. Without both variables, reminder state is labeled mock and no email is sent.
 
-These keys are read only by the server. The 7-day rate projection and route costs are illustrative estimates. Tax uses only the percentage entered by the user and is not a legal tax assessment. The scheduler checks saved plans every minute while the server is running; production use needs a durable worker and delivery monitoring.
+These keys are read only by the server. The 7-day rate projection and route costs are illustrative estimates. Tax is assessed on the server as requiring review because the amount and corridor alone do not establish applicable tax. Estimated payouts exclude tax. The 09:00 UTC time shown for each date is a reminder check, not a predicted best hour. The scheduler checks saved plans every minute while the server is running; production use needs a durable worker and delivery monitoring.
 
 ## Test
 
