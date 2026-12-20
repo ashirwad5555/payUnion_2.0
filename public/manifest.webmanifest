@@ -2,7 +2,7 @@
   "id": "/",
   "name": "PayUnion",
   "short_name": "PayUnion",
-  "description": "Simulated cross-border transfers and invoice planning",
+  "description": "Smart cross-border transfer comparisons and bill reminders",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

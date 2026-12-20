@@ -15,8 +15,7 @@ USER root
 ENV NODE_ENV=test
 RUN npm ci
 COPY tests ./tests
-COPY scripts ./scripts
-RUN chown -R node:node /app/tests /app/scripts
+RUN chown -R node:node /app/tests
 USER node
 CMD ["npm", "test"]
 

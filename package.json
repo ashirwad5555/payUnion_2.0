@@ -1,16 +1,14 @@
 {
-  "name": "globalbridge-ai",
-  "version": "0.1.0",
+  "name": "payunion",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "start": "node server/index.js",
     "test": "node --test tests/*.test.js",
-    "test:atlas": "node scripts/verify-atlas.js",
-    "check": "node --check server/index.js && node --check server/logic.js && node --check server/graph.js && node --check server/llm.js && node --check server/test-memory-db.js && node --check scripts/verify-atlas.js && node --check public/app.js"
+    "check": "node --check server/index.js && node --check server/forex.js && node --check server/orchestrator.js && node --check server/vision.js && node --check server/email.js && node --check public/app.js"
   },
   "dependencies": {
-    "@langchain/langgraph": "^1.8.1",
     "mongodb": "^7.10.1"
   },
   "engines": {

@@ -1,100 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-
 const base=process.env.API_TEST_BASE_URL;
-const call=async(path,method='GET',data,token)=>{
-  const response=await fetch(`${base}/api${path}`,{method,headers:{'content-type':'application/json',...(token?{authorization:`Bearer ${token}`}:{})},body:data===undefined?undefined:JSON.stringify(data)});
-  return {status:response.status,...await response.json()};
-};
-
-test('mock HTTP journeys, ownership and approval gates',{skip:!base},async()=>{
-  const email=`demo-${Date.now()}@example.test`;
-  const landing=await fetch(base);
-  assert.equal(landing.status,200);
-  assert.match(await landing.text(),/PayUnion/);
-  assert.match(landing.headers.get('content-security-policy'),/default-src 'self'/);
-  const manifest=await fetch(`${base}/manifest.webmanifest`);
-  assert.match(manifest.headers.get('content-type'),/application\/manifest\+json/);
-  assert.equal((await manifest.json()).display,'standalone');
-  assert.match((await fetch(`${base}/icon-192.png`)).headers.get('content-type'),/image\/png/);
-  assert.match((await fetch(`${base}/sw.js`)).headers.get('content-type'),/javascript/);
-  assert.equal((await call('/health')).data.database,'isolated-test-memory');
-  assert.equal((await call('/register','POST',{name:'Demo User',email,password:'testing-password'})).status,201);
-  assert.equal((await call('/register','POST',{name:'Duplicate',email,password:'testing-password'})).status,409);
-  assert.equal((await call('/login','POST',{email,password:'wrong-password'})).status,401);
-  const login=await call('/login','POST',{email,password:'testing-password'});
-  assert.equal(login.status,200);
-  const token=login.data.token;
-  assert.equal((await call('/dashboard')).status,401);
-  assert.equal((await call('/dashboard','GET',undefined,token)).status,200);
-  const agents=await call('/agents','GET',undefined,token);
-  assert.equal(agents.status,200);
-  assert.equal(agents.data.agents.length,6);
-  assert.ok(agents.data.agents.some(agent=>agent.name==='Risk Analysis'));
-  assert.equal((await call('/timing?amount=1000&currency=USD&deadlineDays=7')).status,401);
-  const timing=await call('/timing?amount=1000&currency=USD&deadlineDays=7','GET',undefined,token);
-  assert.equal(timing.status,200);
-  assert.equal(timing.data.simulated,true);
-  assert.equal(timing.data.observations.length,14);
-  assert.equal((await call('/timing?amount=1000&currency=USD&deadlineDays=-1','GET',undefined,token)).status,400);
-  assert.equal((await call('/forex/history?currency=USD&days=14')).data.points.length,14);
-
-  const recipient=await call('/recipients','POST',{name:'Mother',country:'India',relationship:'Family'},token);
-  assert.equal(recipient.status,201);
-  assert.equal((await call('/recipients','GET',undefined,token)).data.length,1);
-
-  const quote=await call('/remittances/quote','POST',{amount:3000,currency:'AED',recipient:'Mother'},token);
-  assert.equal(quote.status,201);
-  assert.equal(quote.data.routes[0].simulated,true);
-  assert.equal(quote.data.timing.simulated,true);
-  const action={quoteId:quote.data.quoteId,provider:quote.data.routes[0].provider,recipient:'Mother'};
-  assert.equal((await call('/remittances/confirm','POST',{...action,confirm:false},token)).status,400);
-  assert.equal((await call('/remittances/confirm','POST',{...action,confirm:true},token)).status,201);
-  assert.equal((await call('/remittances/confirm','POST',{...action,confirm:true},token)).status,409);
-  assert.equal((await call('/transactions','GET',undefined,token)).data.length,1);
-
-  assert.equal((await call('/students','GET',undefined,token)).status,404);
-  assert.equal((await call('/tuition-payments','POST',{confirm:true},token)).status,404);
-  assert.equal((await call('/tuition-payments','GET',undefined,token)).status,404);
-  assert.equal((await call('/travel','GET',undefined,token)).status,404);
-
-  const extraction=await call('/invoices/extract','POST',{filename:'sample-invoice.txt',content:'Invoice No: GB-1001\nSupplier: Global Supplies\nTotal: USD 5000\nDue Date: 2027-01-15'},token);
-  assert.equal(extraction.status,201);
-  assert.equal(extraction.data.invoiceNumber,'GB-1001');
-  assert.equal(extraction.data.amount,5000);
-  const invoice=await call('/invoices','POST',{invoiceNumber:'GB-1001',supplier:'Global Supplies',amount:5000,currency:'USD',dueDate:'2027-01-15'},token);
-  assert.equal(invoice.status,201);
-  assert.equal((await call(`/invoices/${invoice.data._id}/pay`,'POST',{confirm:false},token)).status,400);
-  assert.equal((await call(`/invoices/${invoice.data._id}/pay`,'POST',{confirm:true},token)).status,201);
-  assert.equal((await call(`/invoices/${invoice.data._id}/pay`,'POST',{confirm:true},token)).status,409);
-  assert.equal((await call(`/invoices/${invoice.data._id}/reconcile`,'POST',{reference:'DEMO-REF-1'},token)).status,200);
-  assert.equal((await call('/transactions','GET',undefined,token)).data.length,2);
-  assert.equal((await call('/documents','GET',undefined,token)).data.length,1);
-  const upload=await call('/documents/upload','POST',{filename:'sample.txt',mime:'text/plain',contentBase64:Buffer.from('Invoice No: GB-1002\nSupplier: Example Co\nTotal: USD 100').toString('base64')},token);
-  assert.equal(upload.status,201);
-  assert.equal(upload.data.extracted.invoiceNumber,'GB-1002');
-  assert.equal((await call('/documents/upload','POST',{filename:'fake.pdf',mime:'application/pdf',contentBase64:Buffer.from('not a PDF').toString('base64')},token)).status,400);
-  const downloaded=await fetch(`${base}/api/documents/${upload.data.id}/download`,{headers:{authorization:`Bearer ${token}`}});
-  assert.equal(downloaded.status,200);
-  assert.match(await downloaded.text(),/GB-1002/);
-  const notices=(await call('/notifications','GET',undefined,token)).data;
-  assert.ok(notices.length>=2);
-  assert.equal((await call(`/notifications/${notices[0]._id}/read`,'PATCH',{},token)).status,200);
-
-  const assistant=await call('/assistant','POST',{message:'Review my USD 5000 business invoice'},token);
-  assert.equal(assistant.status,201);
-  assert.equal(assistant.data.intent,'business');
-  assert.ok(assistant.data.agents.includes('SMB Invoice'));
-  assert.equal((await call('/conversations','GET',undefined,token)).data.length,1);
-  assert.equal((await call('/assistant','POST',{message:'Plan a $100 trip'},token)).status,400);
-  assert.equal((await call('/assistant','POST',{message:'Pay £18,000 in tuition'},token)).status,400);
-  assert.equal((await call('/assistant','POST',{message:'Send 300 to Yash'},token)).status,400);
-  const otherEmail=`other-${Date.now()}@example.test`;
-  await call('/register','POST',{name:'Other User',email:otherEmail,password:'testing-password'});
-  const otherToken=(await call('/login','POST',{email:otherEmail,password:'testing-password'})).data.token;
-  assert.equal((await call(`/documents/${upload.data.id}/download`,'GET',undefined,otherToken)).status,404);
-  assert.equal((await call(`/recipients/${recipient.data._id}`,'DELETE',undefined,otherToken)).status,404);
-  assert.equal((await call(`/recipients/${recipient.data._id}`,'PATCH',{relationship:'Parent'},token)).status,200);
-  assert.equal((await call('/logout','POST',{},token)).status,200);
-  assert.equal((await call('/dashboard','GET',undefined,token)).status,401);
+test('complete mock journey and scheduled plan ownership',{skip:!base},async()=>{
+  const email=`payunion-${Date.now()}@example.com`,password='test-pass-123';
+  async function call(path,method='GET',data,token){const response=await fetch(base+'/api'+path,{method,headers:{'content-type':'application/json',...(token?{authorization:`Bearer ${token}`}:{})},body:data?JSON.stringify(data):undefined});const json=await response.json();return {status:response.status,...json}}
+  const health=await call('/health');assert.equal(health.data.forex,'mock');assert.equal(health.data.email,'mock');
+  assert.equal((await call('/register','POST',{name:'Test User',email,password})).status,201);
+  const login=await call('/login','POST',{email,password}),token=login.data.token;assert(token);
+  const input={kind:'person',recipient:'Alex',sourceCountry:'United States',destinationCountry:'India',amount:1000,from:'USD',to:'INR',purpose:'Family support',deadlineDays:7};
+  const analysis=await call('/analyze','POST',input,token);assert.equal(analysis.data.options.length,5);const option=analysis.data.options[0];
+  const saved=await call('/plans','POST',{...input,route:option.route,date:option.date},token);assert.equal(saved.status,201);assert.equal(saved.data.emailStatus,'mock');
+  const list=await call('/plans','GET',null,token);assert.equal(list.data.length,1);
+  const paid=await call('/transactions','POST',{planId:saved.data.id,confirm:true},token);assert.equal(paid.status,201);assert.equal(paid.data.simulated,true);assert.equal(paid.data.steps.length,5);
+  assert.equal((await call('/transactions','POST',{planId:saved.data.id,confirm:true},token)).status,409);
+  const otherEmail=`other-${Date.now()}@example.com`;await call('/register','POST',{name:'Other',email:otherEmail,password});const other=(await call('/login','POST',{email:otherEmail,password})).data.token;assert.equal((await call('/plans','GET',null,other)).data.length,0);
+  const bill=await call('/plans','POST',{...input,kind:'bill',recipient:'Example Vendor',purpose:'Invoice',dueDate:'2026-12-29',route:option.route,date:option.date},token);assert.equal(bill.status,201);assert.equal(bill.data.kind,'bill');
+  const extracted=await call('/inspect','POST',{kind:'bill',mime:'text/plain',content:'Vendor: Example\nAmount Due: EUR 42.00\nDue Date: 2026-12-29'},token);assert.equal(extracted.data.amount,42);
 });
